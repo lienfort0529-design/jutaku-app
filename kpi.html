@@ -19,8 +19,10 @@
   .wrap { max-width: 1180px; margin: 0 auto; }
   select, input { font-size: 16px; padding: 9px 10px; border-radius: 10px; border: 1px solid #ccc; background: #fff; font-family: inherit; }
   button { font-family: inherit; }
-  .tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; }
-  .tabs button { flex: 1; min-width: 70px; padding: 10px 6px; font-size: 15px; font-weight: 600; border-radius: 10px; border: 1px solid var(--blue, #2a56a8); background: #fff; color: var(--blue, #2a56a8); }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  /* 文字を途中で折らない。スマホでも4つと「売上 ›」が1行に入る大きさ。管理者のタブが増えたら横にずらして見る */
+  .tabs button { flex: 1 0 auto; white-space: nowrap; min-height: 44px; padding: 8px 10px; font-size: 13px; font-weight: 600; border-radius: 10px; border: 1px solid var(--blue, #2a56a8); background: #fff; color: var(--blue, #2a56a8); }
   .tabs button.on { background: var(--blue, #2a56a8); color: #fff; }
   .seg { display: flex; gap: 6px; margin-bottom: 12px; }
   .seg button { flex: 1; padding: 8px; font-size: 14px; font-weight: 600; border-radius: 20px; border: 1px solid #b9c2d0; background: #fff; color: #4b5567; }

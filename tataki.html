@@ -43,6 +43,11 @@
   button.r span { position: absolute; top: 6px; right: 10px; font-size: 14px; opacity: .9; }
   .undo { margin-top: 14px; width: 100%; padding: 12px; font-size: 16px; border-radius: 10px; border: 1px solid #999; background: #fff; }
   #msg { text-align: center; min-height: 20px; margin-top: 8px; font-size: 14px; color: #666; }
+  /* 名前を選ぶまでは結果ボタンを薄くして、名前の欄を目立たせる */
+  #nameHint { display: none; margin: 6px 2px 0; font-size: 14px; font-weight: 700; color: #2a56a8; }
+  body.noname #nameHint { display: block; }
+  body.noname #name { border: 2px solid #2a56a8 !important; }
+  body.noname .grid button.r { opacity: .35; }
   #pending { display: none; margin-top: 10px; padding: 10px; border-radius: 10px; background: #fff3cd; color: #7a5b00; font-size: 14px; text-align: center; }
   #overlay { display: none; position: fixed; inset: 0; background: rgba(255,255,255,.6); z-index: 10;
              align-items: center; justify-content: center; flex-direction: column; font-size: 16px; font-weight: 600; }
@@ -235,6 +240,7 @@
 <body>
   <header class="lf-bar"><a href="index.html" class="lf-back" aria-label="メニュー">‹</a><div class="lf-t"><small>LIEN FORT</small><b>叩きカウンター</b></div></header>
   <select id="name"><option value="">名前を選択</option></select>
+  <div id="nameHint">↑ まず名前を選んでください</div>
   <div class="summary">
     <div>叩き数<b id="knock">0</b><span class="left" id="l-knock"></span></div>
     <div>対面数<b id="face">0</b><span class="left" id="l-face"></span></div>
@@ -257,8 +263,9 @@
   <div id="overlay"><div class="spinner"></div><span id="overlayText">記録中…</span></div>
 
 <script>
-  const COLORS = { '不在':'#8a8f98', 'インターホンNG':'#d9534f', 'フロントNG':'#e67e22', 'トーク後NG':'#c0392b',
-                   'アポ':'#27ae60', '両面アポ':'#27ae60', '片面アポ':'#16a085', '再訪':'#2980b9', '蓄ファ':'#8e44ad', '対象外':'#555' };
+  // 白い文字が外でも読める濃さ（どれも 4.5:1 以上。2026-11-29 少し濃くした）
+  const COLORS = { '不在':'#6b7079', 'インターホンNG':'#cc4440', 'フロントNG':'#b85a14', 'トーク後NG':'#c0392b',
+                   'アポ':'#1e8449', '両面アポ':'#1e8449', '片面アポ':'#117a65', '再訪':'#2471a3', '蓄ファ':'#8e44ad', '対象外':'#555' };
   // アポは両面・片面の2つのボタン（どちらもアポ数に入る。前からの「アポ」も数える）
   const APOS = ['アポ','両面アポ','片面アポ'];
   const FACE = ['フロントNG','トーク後NG','再訪','蓄ファ','対象外'].concat(APOS);
@@ -326,6 +333,7 @@
 
   function render() {
     const name = $('name').value, counts = Object.assign({}, sent);
+    document.body.classList.toggle('noname', !name);
     queue.filter(q => q.name === name && day(q.ts) === day(Date.now())).forEach(q => counts[q.result] = (counts[q.result] || 0) + 1);
     results.forEach(r => $('c-' + r).textContent = counts[r] || 0);
     const face = FACE.reduce((s, r) => s + (counts[r] || 0), 0);
@@ -349,7 +357,7 @@
 
   function record(result) {
     const name = $('name').value;
-    if (!name) { $('msg').textContent = '名前を選んでください'; return; }
+    if (!name) { $('msg').textContent = '名前を選んでください'; window.scrollTo(0, 0); $('name').focus(); return; }
     if (busy) return;
     if (!myGoal()) { openGoal(false); return; }
     queue.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 8), name: name, result: result, ts: Date.now() });

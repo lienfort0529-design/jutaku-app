@@ -46,6 +46,9 @@
   .summary { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
   .summary > div { flex: 1 1 40%; min-width: 0; border-radius: 12px; padding: 8px 12px; }
   .summary small { display: block; font-size: 11px; } .summary b { font-size: 17px; font-family: var(--num, sans-serif); }
+  /* 売上の金額は1段まるごと使う（2列だと億の桁で枠からはみ出す）。件数は3つ横並び */
+  #sum > div { flex: 1 1 0; } #sum > div.money { flex: 1 1 100%; }
+  #sum b { display: block; white-space: nowrap; } #sum > div:not(.money) b { font-size: 24px !important; }
   .opts { display: flex; flex-wrap: wrap; gap: 6px; }
   .opts button { padding: 9px 14px; font-size: 15px; border-radius: 10px; border: 1px solid #ccc; background: #fff; font-weight: 600; }
   .opts button.on { background: #2a56a8; border-color: #2a56a8; color: #fff; }
@@ -306,9 +309,9 @@
       (!f || (f === 'wait' ? x.status === '契約' && !x.passed : f === 'nokouji' ? !OUT.test(x.status) && !x.kouji : OUT.test(x.status))))
       .sort((a, b) => b.date.localeCompare(a.date) || b.row - a.row);
     const ok = D.rows.filter(x => !OUT.test(x.status));
-    $('sum').innerHTML = '<div><small>契約</small><b>' + ok.length + '件</b></div><div><small>売上</small><b>' + yen(ok.reduce((a, x) => a + x.price, 0)) + '</b></div>' +
+    $('sum').innerHTML = '<div class="money"><small>売上（キャンセル等を除く）</small><b>' + yen(ok.reduce((a, x) => a + x.price, 0)) + '</b></div><div><small>契約</small><b>' + ok.length + '件</b></div>' +
       '<div><small>クーリン待ち</small><b>' + D.rows.filter(x => x.status === '契約' && !x.passed).length + '件</b></div><div><small>工事日なし</small><b>' + ok.filter(x => !x.kouji).length + '件</b></div>';
-    $('count').textContent = (D.month || '') + '：' + list.length + '件（押すと 契約・クーリン通過・工事日 を直せます）';
+    $('count').textContent = (D.month || '') + '：' + list.length + '件（' + (!q && !f && list.length !== ok.length ? 'キャンセル等も含む。' : '') + '押すと 契約・クーリン通過・工事日 を直せます）';
     $('list').innerHTML = '';
     list.forEach(x => {
       const c = document.createElement('div');

@@ -998,6 +998,7 @@
     load();
   }
 
+  setBusy(true, '読み込み中…'); // 設定が届くまでの数秒、枠表が空のままにならないように
   google.script.run.withSuccessHandler(c => {
     if (cfg) { const day = c.today !== cfg.today; Object.assign(cfg, c); if (day) { start = listDay = cfg.today; month = cfg.today.slice(0, 8) + '01'; load(); } return; } // ホーム画面版：覚えていた設定のあとに新しい設定が届いたとき（項目の追加など）
     cfg = c;
@@ -1010,7 +1011,7 @@
     let v = 'grid';
     try { v = localStorage.getItem('yoteiView') || 'grid'; kind = localStorage.getItem('yoteiKind') || ''; } catch (e) {}
     show(v);
-  }).withFailureHandler(e => { $('msg').textContent = 'エラー: ' + e.message; }).yConfig();
+  }).withFailureHandler(e => { setBusy(false); $('msg').textContent = 'エラー: ' + e.message; }).yConfig();
 
   $('tabMonth').onclick = () => show('month');
   $('tabGrid').onclick = () => show('grid');
