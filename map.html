@@ -872,7 +872,7 @@
   }
 
   // ===== 場所の検索 =====
-  // 座標・Googleマップのリンクはその場で読み取る。地名・住所は国土地理院（API 経由）、店名や施設は OpenStreetMap（スマホから直接）
+  // 座標・Googleマップのリンクはその場で読み取る。地名・住所は国土地理院（API 経由）、店名や施設は Google（スマホから直接）、市・町の境目は OpenStreetMap
   let spot = null;
   const foundLayer = L.layerGroup().addTo(map);
   // 市・町の境目。次に境目のある地名を選ぶと入れ替え、✕で消す
@@ -933,12 +933,20 @@
     if (cw) return showConv(cw);
     $('findNote').textContent = '探しています…';
     const ctr = map.getCenter(), b = map.getBounds();
-    // まず今の地図のまわり（約30km）で探し、なければ全国から（コンビニなど同じ名前の店が近い順に出るように）
-    const nom = bounded => fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=jp&accept-language=ja&limit=15&polygon_geojson=1&polygon_threshold=0.0002&q=' + encodeURIComponent(q) +
-      `&viewbox=${b.getWest() - 0.3},${b.getNorth() + 0.3},${b.getEast() + 0.3},${b.getSouth() - 0.3}&bounded=${bounded}`).then(r => r.json());
-    const osm = nom(1).then(a => a.length ? a : nom(0))
-      .then(a => a.map(x => ({ name: x.name || x.display_name.split(',')[0], sub: x.display_name.split(', ').slice(1).reverse().filter(y => y !== '日本' && !/^\d{3}-?\d{4}$/.test(y)).join(''), lat: +x.lat, lng: +x.lon, geo: /Polygon/.test((x.geojson || {}).type) ? x.geojson : null })))
+    // 店名・施設・住所は Google（Places の Text Search）。今の地図のまわり（約30km）を優先して探す（100人対策、2026-11-29。前は OpenStreetMap をスマホから直接）
+    const gplaces = fetch('https://places.googleapis.com/v1/places:searchText', { method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': GKEY, 'X-Goog-FieldMask': 'places.displayName,places.formattedAddress,places.location' },
+      body: JSON.stringify({ textQuery: q, languageCode: 'ja', regionCode: 'JP', pageSize: 15,
+        locationBias: { rectangle: { low: { latitude: b.getSouth() - 0.3, longitude: b.getWest() - 0.3 }, high: { latitude: b.getNorth() + 0.3, longitude: b.getEast() + 0.3 } } } }) })
+      .then(r => r.json()).then(j => (j.places || []).map(x => ({ name: (x.displayName || {}).text || '', lat: x.location.latitude, lng: x.location.longitude,
+        sub: String(x.formattedAddress || '').replace(/^日本、?\s*/, '').replace(/〒\d{3}-?\d{4}\s*/, '') })))
       .catch(() => []);
+    // 市・町の境目（赤い点線）は Google では出ないので、「〇〇市」のように市区町村名で探したときだけ OpenStreetMap に1回聞く
+    const area = /[都道府県市区町村郡]$/.test(q.replace(/\s/g, '')) ? fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=jp&accept-language=ja&limit=3&polygon_geojson=1&polygon_threshold=0.0002&q=' + encodeURIComponent(q))
+      .then(r => r.json()).then(a => a.filter(x => /Polygon/.test((x.geojson || {}).type)).map(x => ({ name: x.name || x.display_name.split(',')[0],
+        sub: x.display_name.split(', ').slice(1).reverse().filter(y => y !== '日本' && !/^\d{3}-?\d{4}$/.test(y)).join(''), lat: +x.lat, lng: +x.lon, geo: x.geojson })))
+      .catch(() => []) : Promise.resolve([]);
+    const osm = Promise.all([area, gplaces]).then(([x, y]) => x.concat(y));
     const gsi = run('mSearch', q).catch(() => ({ results: [] }));
     const [a, g] = await Promise.all([osm, gsi]);
     if (g.lat) return goSpot(g.lat, g.lng, q); // Googleマップの短いリンク
