@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#18202e">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<title>料金シミュレーション</title>
+<title>エネオス料金シュミレーション</title>
 <script src="api.js"></script>
 <style>
   /* 料金シミュレーション（ENEOS、2026-11-30）。仕様は ../../住宅設備アプリ_シミュレーション_仕様.md。計算はスマホの中でする */
@@ -230,7 +230,7 @@
     var MAP = 'map.html';
     var PAGES = [['yotei', '商談予定', 'SCHEDULE'], ['tataki', '叩きカウンター', 'COUNTER'],
                  ['saiji', '催事', 'REPORT'], ['sales', '売上', 'SALES'],
-                 ['kpi', 'KPI・ランキング', 'KPI'], ['settings', '設定', 'SETTINGS'], ['map', '営業マップ', 'MAP'], ['sim', 'シミュレーション', 'SIMULATE']];
+                 ['kpi', 'KPI・ランキング', 'KPI'], ['settings', '設定', 'SETTINGS'], ['map', '営業マップ', 'MAP'], ['sim', 'エネオス料金シュミレーション', 'SIMULATE']];
     var href = function (k) { return k === 'map' ? (gh ? 'map.html' : MAP) : gh ? (k === 'menu' ? 'index.html' : k + '.html') : base + (k === 'menu' ? '' : '?page=' + k); };
     var title = (document.querySelector('.lf-t b') || {}).textContent || '';
     var file = location.pathname.split('/').pop();
@@ -286,11 +286,11 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-  <header class="lf-bar"><a href="index.html" class="lf-back" aria-label="メニュー">‹</a><div class="lf-t"><small>LIEN FORT</small><b>料金シミュレーション</b></div></header>
+  <header class="lf-bar"><a href="index.html" class="lf-back" aria-label="メニュー">‹</a><div class="lf-t"><small>LIEN FORT</small><b>エネオス料金シュミレーション</b></div></header>
 
   <div id="gate" class="card hide">
     <h3>クローザー用の合言葉</h3>
-    <p class="note">料金シミュレーションはクローザーだけが使えます。最初の1回だけ入れてください（このスマホが覚えます）。</p>
+    <p class="note">エネオス料金シュミレーションはクローザーだけが使えます。最初の1回だけ入れてください（このスマホが覚えます）。</p>
     <input id="gPass" type="password" autocomplete="off" placeholder="合言葉">
     <button class="ok" id="gGo">はじめる</button>
   </div>

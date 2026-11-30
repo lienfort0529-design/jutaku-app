@@ -226,7 +226,7 @@
     var MAP = 'map.html';
     var PAGES = [['yotei', '商談予定', 'SCHEDULE'], ['tataki', '叩きカウンター', 'COUNTER'],
                  ['saiji', '催事', 'REPORT'], ['sales', '売上', 'SALES'],
-                 ['kpi', 'KPI・ランキング', 'KPI'], ['settings', '設定', 'SETTINGS'], ['map', '営業マップ', 'MAP'], ['sim', 'シミュレーション', 'SIMULATE']];
+                 ['kpi', 'KPI・ランキング', 'KPI'], ['settings', '設定', 'SETTINGS'], ['map', '営業マップ', 'MAP'], ['sim', 'エネオス料金シュミレーション', 'SIMULATE']];
     var href = function (k) { return k === 'map' ? (gh ? 'map.html' : MAP) : gh ? (k === 'menu' ? 'index.html' : k + '.html') : base + (k === 'menu' ? '' : '?page=' + k); };
     var title = (document.querySelector('.lf-t b') || {}).textContent || '';
     var file = location.pathname.split('/').pop();
@@ -302,7 +302,7 @@
   <div class="rows">
     <!-- 料金シミュレーション（ENEOS、クローザーだけ。2026-11-30） -->
     <a class="app" href="sim.html"><i><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2M12 11h2M16 11h0M8 15h2M12 15h2M8 18h2M12 18h2M16 15v3"/></svg></i>
-      <div><span class="en">SIMULATE</span><b>料金シミュレーション</b><small>売価から利益・利益率（クローザー用）</small></div><em>›</em></a>
+      <div><span class="en">SIMULATE</span><b>エネオス料金シュミレーション</b><small>売価から利益・利益率（クローザー用）</small></div><em>›</em></a>
     <a class="app" href="daily.html"><i><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h3"/></svg></i>
       <div><span class="en">DAILY</span><b>日報</b><small>今日の結果・Check・明日のAct → LINE WORKS</small></div><em>›</em></a>
     <!-- 商談予定に入れていない商談の結果（2026-11-29 メニューに戻した） -->
