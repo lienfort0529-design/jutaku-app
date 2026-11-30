@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="住宅設備">
+<meta name="theme-color" content="#18202e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>料金シミュレーション</title>
+<script src="api.js"></script>
+<style>
+  /* 料金シミュレーション（ENEOS、2026-11-30）。仕様は ../../住宅設備アプリ_シミュレーション_仕様.md。計算はスマホの中でする */
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; padding: 0 14px 120px; font-family: -apple-system, sans-serif; background: #f4f5f7; color: #222; }
+  input, select { font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 1px solid #ccc; background: #fff; font-family: inherit; width: 100%; }
+  .hide { display: none !important; }
+  .card { background: #fff; border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+  .card h3 { margin: 0 0 8px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+  .card h3 small { font-weight: 400; font-size: 12px; }
+  .seg { display: flex; gap: 6px; margin-bottom: 10px; }
+  .seg button { flex: 1; min-height: 44px; padding: 8px 6px; font-size: 14px; white-space: nowrap; }
+  .money { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+  .money input { font-size: 22px; font-weight: 700; text-align: right; font-family: var(--num, sans-serif); }
+  .money .seg { margin: 0; } .money .seg button { min-width: 56px; }
+  .sub2 { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; font-size: 13px; }
+  .sub2 input { width: 72px; padding: 6px 8px; text-align: right; font-size: 16px; }
+  /* 1行：名前（押すと選び直し）・数量・金額・✕ */
+  .ln { display: grid; grid-template-columns: 1fr 64px auto 32px; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line, #eee); }
+  .ln:first-of-type { border-top: 0; }
+  .ln .nm { text-align: left; background: none; border: 0; padding: 4px 0; font-size: 14px; color: inherit; line-height: 1.35; min-height: 44px; }
+  .ln .nm small { display: block; font-size: 11px; }
+  .ln .nm.empty { color: var(--blue, #2a56a8); font-weight: 700; }
+  .ln input { padding: 8px 6px; text-align: right; font-size: 16px; }
+  .ln .yen { font-size: 14px; font-weight: 700; text-align: right; min-width: 78px; font-family: var(--num, sans-serif); }
+  .ln .x { width: 32px; height: 32px; border-radius: 50%; border: 0; background: var(--pale, #eef2f9); color: var(--sub, #666); font-size: 15px; }
+  .ln .tag { font-size: 10px; color: var(--blue, #2a56a8); border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; margin-left: 4px; }
+  .add { width: 100%; margin-top: 6px; padding: 10px; border-radius: 10px; font-size: 14px; font-weight: 700; background: none; }
+  /* 下に固定：結果 */
+  #res { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; background: #18202e; color: #fff; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+         display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 6px; box-shadow: 0 -6px 20px rgba(0,0,0,.18); }
+  #res div small { display: block; font-size: 11px; color: #9fb4dd; }
+  #res b { font-size: 18px; font-family: var(--num, sans-serif); font-variant-numeric: tabular-nums; }
+  #res .pf b { font-size: 24px; } #res .neg { color: #ff8a80; }
+  @media (min-width: 1024px) { #res { left: 264px; } }
+  /* 選ぶ画面（検索つき） */
+  #pick { position: fixed; inset: 0; z-index: 30; background: #f4f5f7; display: flex; flex-direction: column; }
+  #pick .top { display: flex; gap: 8px; padding: 12px 14px; align-items: center; }
+  #pick .top button { flex: none; padding: 10px 12px; border-radius: 10px; border: 0; background: none; font-size: 15px; color: var(--blue, #2a56a8); }
+  #pickList { flex: 1; overflow-y: auto; padding: 0 14px 30px; }
+  #pickList button { display: block; width: 100%; text-align: left; padding: 12px 12px; margin-bottom: 6px; border-radius: 12px; border: 1px solid #ddd; background: #fff; font-size: 15px; color: inherit; }
+  #pickList button small { display: block; font-size: 12px; margin-top: 2px; }
+  #pickList button b { float: right; margin-left: 8px; font-family: var(--num, sans-serif); }
+  #pickList .none { padding: 20px; text-align: center; font-size: 14px; }
+  .sets { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sets button { padding: 8px 12px; border-radius: 999px; font-size: 14px; }
+  .sets button.del { padding: 8px 10px; }
+  #gate { margin-top: 20px; } #gate p { font-size: 14px; } #gate button { width: 100%; margin-top: 10px; padding: 13px; border: 0; border-radius: 12px; font-size: 16px; font-weight: 700; }
+  #msg { min-height: 18px; font-size: 13px; text-align: center; margin: 4px 0 8px; }
+  #overlay { display: none; position: fixed; inset: 0; z-index: 40; align-items: center; justify-content: center; flex-direction: column; font-weight: 600; background: rgba(255,255,255,.6); }
+  body.busy #overlay { display: flex; }
+  .spinner { width: 40px; height: 40px; border: 4px solid #ccc; border-top-color: #2a56a8; border-radius: 50%; animation: spin .8s linear infinite; margin-bottom: 10px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Oswald:wght@400;500&family=Shippori+Mincho+B1:wght@700&display=swap" rel="stylesheet">
+<script>
+  // 明るい・暗い：端末の設定に合わせる。右上のボタンで切り替えると、その端末に覚える（lfTheme）
+  (function () { try { var t = localStorage.getItem('lfTheme'); if (t) document.documentElement.setAttribute('data-theme', t); } catch (e) {} })();
+</script>
+<style>
+  /* 住宅設備アプリ共通のデザイン（2026-11-18 作り直し：明るい・暗い、パソコンは左にメニュー）。
+     色は Lien Fort（lienfort.co.jp）の紺と青。各画面の style より後に読むので上書きになる */
+  :root { --ink: #18202e; --blue: #2a56a8; --btn: #2a56a8; --sub: #5b6577; --line: #e2e7ef; --bg: #f3f5f9; --pale: #eef2f9;
+          --surface: #fff; --surface2: #f6f8fb; --track: #e9edf3; --bar: #18202e; --chip: #18202e; --chipInk: #fff;
+          --veil: rgba(243,245,249,.72); --shadow: 0 1px 2px rgba(24,32,46,.06), 0 8px 24px rgba(24,32,46,.05);
+          --pend: #fff3cd; --pendInk: #7a5b00; --goodBg: #eafaf0; --badBg: #fdecea;
+          --en: Oswald, "Arial Narrow", sans-serif; --num: Inter, "Hiragino Sans", sans-serif; color-scheme: light; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --ink: #eef2f8; --blue: #7fa2e8; --sub: #9aa6b8; --line: #263042; --bg: #0d121b; --pale: #1c2433;
+          --surface: #161d29; --surface2: #1c2433; --track: #263042; --bar: #0a0f17; --chip: #eef2f8; --chipInk: #0d121b;
+          --veil: rgba(13,18,27,.72); --shadow: none; --pend: #3a3216; --pendInk: #f0d58a; --goodBg: #12301f; --badBg: #3a1a1a; color-scheme: dark; }
+  }
+  :root[data-theme="dark"] { --ink: #eef2f8; --blue: #7fa2e8; --sub: #9aa6b8; --line: #263042; --bg: #0d121b; --pale: #1c2433;
+          --surface: #161d29; --surface2: #1c2433; --track: #263042; --bar: #0a0f17; --chip: #eef2f8; --chipInk: #0d121b;
+          --veil: rgba(13,18,27,.72); --shadow: none; --pend: #3a3216; --pendInk: #f0d58a; --goodBg: #12301f; --badBg: #3a1a1a; color-scheme: dark; }
+
+  body { background: var(--bg) !important; color: var(--ink) !important; padding: 0 14px 40px !important;
+         font-family: "Hiragino Sans", "Noto Sans JP", "Yu Gothic", sans-serif !important; }
+
+  /* 上の帯 */
+  .lf-bar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; margin: 0 -14px 14px; padding: 12px 14px;
+            background: var(--bar); color: #fff; }
+  .lf-back { flex: none; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; padding-bottom: 3px;
+             border: 1px solid rgba(255,255,255,.18); border-radius: 10px; color: #fff; text-decoration: none; font-size: 24px; }
+  .lf-t small { display: block; font-family: var(--en); font-size: 10px !important; letter-spacing: .3em; color: #8fa6cf !important; }
+  .lf-t b { font-size: 17px; letter-spacing: .05em; color: #fff; }
+  .lf-theme { flex: none; margin-left: auto; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center;
+              border: 1px solid rgba(255,255,255,.18); border-radius: 10px; background: rgba(255,255,255,.06); color: #fff; padding: 0; cursor: pointer; }
+  .lf-theme svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  .lf-bar .who ~ .lf-theme, .lf-bar .lf-theme ~ .who { margin-left: 8px; }
+
+  /* 入力欄 */
+  select, input, textarea { background: var(--surface) !important; color: var(--ink) !important; border: 1px solid var(--line) !important; }
+  select:focus, input:focus, textarea:focus { outline: 2px solid rgba(42,86,168,.35); border-color: var(--blue) !important; }
+  input[type="checkbox"], input[type="radio"] { accent-color: var(--btn); }
+  h2, h3, .card h3 { letter-spacing: .03em; color: var(--ink) !important; }
+  label, .note, .sub, small, #msg, .legend, .count, .calc, .coord, .state, .card dt, .gcard p { color: var(--sub) !important; }
+  td.s small, .shd td.c small, button.r small, .tiles a.app.main small { color: rgba(255,255,255,.85) !important; } td.s.last small { color: #5c4b00 !important; }
+
+  /* 面（カード・表・パネル） */
+  .card, .summary, .summary > div, .tbl, .gcard, .sheet .in, #close, .visit, .panel, .find, .fab, .showBtn,
+  td.d, .mon td, .shd td:not(.c), .checks label, #sale .checks label, .sheet .kinds label, .names button, #pickList button {
+    background: var(--surface) !important; border-color: var(--line) !important; color: var(--ink); }
+  .card, .tbl, .summary > div, .summary, .gcard, .visit { border: 1px solid var(--line) !important; border-radius: 16px !important; box-shadow: var(--shadow) !important; }
+  .card summary, .req { color: var(--blue) !important; }
+  .summary div { font-size: 12px; color: var(--sub); }
+  .summary b, .big, .rk .v, .v, .gy td b { font-family: var(--num) !important; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
+  .summary b { font-weight: 800; font-size: 28px !important; color: var(--ink); }
+  .big { font-weight: 800 !important; color: var(--ink) !important; }
+  .bar, .left .bar { background: var(--track) !important; }
+  .bar i, .left .bar i { background: var(--btn) !important; } .bar i.ok { background: #27ae60 !important; }
+  td.d.today, .mon td.today { border-color: var(--blue) !important; color: var(--blue); }
+  td.s.free { background: var(--btn) !important; }
+  td.s.block { background: var(--pale) !important; }
+  .legend span:first-child i { background: var(--btn) !important; }
+  .sec { border-top-color: var(--line) !important; color: var(--ink); }
+  .st { background: var(--pale) !important; color: var(--ink) !important; }
+  .st.shoho { background: #8e44ad !important; color: #fff !important; }
+  .st.x { background: var(--badBg) !important; color: #e06b5f !important; }
+  #pending { background: var(--pend) !important; color: var(--pendInk) !important; }
+  .checks label, #sale .checks label, .sheet .kinds label { color: var(--ink) !important; }
+
+  /* 表（KPI） */
+  table { color: var(--ink); }
+  th { background: var(--surface2) !important; color: var(--sub) !important; border-color: var(--line) !important; }
+  td { border-color: var(--line) !important; }
+  .tbl td:first-child { background: var(--surface) !important; }
+  .tbl th:first-child, tr.total td { background: var(--surface2) !important; }
+  td.good { background: var(--goodBg) !important; } td.bad { background: var(--badBg) !important; }
+
+  /* ボタン。結果ボタンの色（成約＝緑など）は見分けやすさのため各画面のまま */
+  button { font-family: inherit; }
+  button.r { border-radius: 14px !important; box-shadow: 0 2px 0 rgba(0,0,0,.14); letter-spacing: .03em; }
+  .undo, .listbtn, .nav button, .btns > *, .cancel, .seg button, .gyreset, .admin button, .opts button, .two button, .links button,
+  .sides button, .close-btn, .choice button, .kinds button, .pc button, #goalEdit, .del, .add {
+    background: var(--surface) !important; border: 1px solid var(--line) !important; color: var(--ink) !important; }
+  .listbtn, .btns > *, .btns .map, .links button, .two button, #goalEdit, .close-btn { color: var(--blue) !important; }
+  .del { color: #e06b5f !important; border-color: rgba(224,107,95,.5) !important; }
+  .add { border: 2px dashed var(--blue) !important; color: var(--blue) !important; }
+  .ok, .acts .ok, .gcard .go, #close .ok { background: var(--btn) !important; color: #fff !important; }
+  .tabs { gap: 6px !important; }
+  .tabs button, .seg button { border-radius: 999px !important; border: 1px solid var(--line) !important; background: var(--surface) !important; color: var(--sub) !important; font-weight: 600; }
+  .tabs button.on, .seg button.on, .opts button.on, .choice button.on, .sides button.on, .showBtn.on {
+    background: var(--chip) !important; border-color: var(--chip) !important; color: var(--chipInk) !important; }
+  .kinds button.on { background: #8e44ad !important; border-color: #8e44ad !important; color: #fff !important; }
+  #clockBtn { background: var(--pale) !important; color: var(--ink) !important; }
+  #clockBtn.on { background: var(--badBg) !important; color: #e06b5f !important; }
+  #placeBtn { background: var(--surface) !important; }
+  #findList button { color: var(--ink) !important; border-top-color: var(--line) !important; }
+  .fab, .fab * { color: var(--blue) !important; } #layerBtn, #findBtn, .showBtn { color: var(--ink) !important; }
+  #areaChip { background: var(--surface) !important; color: var(--ink) !important; } #areaChip button { background: var(--pale) !important; color: var(--ink) !important; }
+
+  /* ランキング：1〜3位は丸い数字（金・銀・銅） */
+  .rk .n { font-family: var(--num); }
+  .rk.m1 .n, .rk.m2 .n, .rk.m3 .n { width: 26px; height: 26px; margin: 0 auto; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+                                    font-size: 13px; font-weight: 800; }
+  .rk.m1 .n { background: #e9c46a; color: #18202e !important; }
+  .rk.m2 .n { background: #cfd5de; color: #18202e !important; }
+  .rk.m3 .n { background: #dcae86; color: #18202e !important; }
+  /* 目立たせるカード（チーム売上など） */
+  .card.feature { background: #18202e !important; border-color: #18202e !important; color: #fff; }
+  :root[data-theme="dark"] .card.feature { background: #1d2a44 !important; border-color: #2c3d5f !important; }
+  .card.feature h3, .card.feature .big { color: #fff !important; }
+  .card.feature .sub, .card.feature h3 small { color: #b8c4d8 !important; }
+  .card.feature .bar { background: rgba(255,255,255,.14) !important; } .card.feature .bar i { background: #5b8def !important; }
+
+  /* 重なる画面（入力・一覧など）と読み込み中 */
+  .sheet, #sale, #list, #pick { background: var(--bg) !important; }
+  #pickList button { border-color: var(--line) !important; }
+  #overlay { background: var(--veil) !important; color: var(--ink); }
+  #goalBox { background: rgba(0,0,0,.55) !important; }
+  .spinner { border-color: var(--track) !important; border-top-color: var(--btn) !important; }
+
+  /* パソコン：左にメニュー（#lfSide は下のスクリプトで作る） */
+  #lfSide { display: none; }
+  @media (min-width: 1024px) {
+    body.lf-side { padding-left: 264px !important; padding-right: 32px !important; }
+    body.lf-side .lf-bar { margin: 0 -32px 20px; padding-left: 32px; padding-right: 32px; }
+    body.lf-side .lf-back { display: none; }
+    body.lf-side > .hero { margin-left: -32px !important; margin-right: -32px !important; padding-left: 40px !important; }
+    #lfSide { display: flex; position: fixed; left: 0; top: 0; bottom: 0; width: 232px; z-index: 40; flex-direction: column; gap: 22px;
+              padding: 26px 14px; box-sizing: border-box; overflow-y: auto; background: #111824; color: #eef2f8; }
+    #lfSide .lg { display: block; padding: 0 10px; text-decoration: none; color: #eef2f8; }
+    #lfSide .lg small { display: block; font-family: var(--en); font-size: 11px; letter-spacing: .35em; color: #7fa2e8; }
+    #lfSide .lg b { font-family: "Shippori Mincho B1", serif; font-size: 22px; letter-spacing: .12em; }
+    #lfSide nav { display: flex; flex-direction: column; gap: 2px; }
+    #lfSide nav a { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; color: #b8c4d8; text-decoration: none; font-size: 14px; }
+    #lfSide nav a:hover { background: #1a2333; color: #fff; }
+    #lfSide nav a.on { background: #2a56a8; color: #fff; font-weight: 700; }
+    #lfSide nav a span { font-family: var(--en); font-size: 9px; letter-spacing: .2em; color: #6f82a6; width: 58px; flex: none; }
+    #lfSide nav a.on span { color: #c9d8f7; }
+  }
+</style>
+<script>
+  // 右上の明るい・暗いボタンと、パソコンの左メニュー
+  document.addEventListener('DOMContentLoaded', function () {
+    var root = document.documentElement;
+    var dark = function () { var t = root.getAttribute('data-theme'); return t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches; };
+    var SUN = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+    var MOON = '<svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>';
+    var host = document.querySelector('.lf-bar') || document.querySelector('.hero');
+    if (host) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'lf-theme';
+      var paint = function () { b.innerHTML = dark() ? SUN : MOON; b.setAttribute('aria-label', dark() ? '明るい表示にする' : '暗い表示にする'); };
+      b.onclick = function () { var t = dark() ? 'light' : 'dark'; root.setAttribute('data-theme', t); try { localStorage.setItem('lfTheme', t); } catch (e) {} paint(); };
+      paint();
+      if (host.classList.contains('hero')) { b.style.position = 'absolute'; b.style.top = '18px'; b.style.right = '16px'; b.style.zIndex = '2'; host.appendChild(b); }
+      else host.insertBefore(b, host.querySelector('.who'));
+    }
+    // 地図の画面は全面を地図に使うので左メニューを出さない
+    if (document.getElementById('map')) return;
+    var gh = /github\.io$/.test(location.hostname);
+    var a0 = document.querySelector('a.lf-back, a[href*="?page="]');
+    var base = a0 ? a0.href.split('?')[0] : '';
+    var MAP = 'map.html';
+    var PAGES = [['yotei', '商談予定', 'SCHEDULE'], ['tataki', '叩きカウンター', 'COUNTER'],
+                 ['saiji', '催事', 'REPORT'], ['sales', '売上', 'SALES'],
+                 ['kpi', 'KPI・ランキング', 'KPI'], ['settings', '設定', 'SETTINGS'], ['map', '営業マップ', 'MAP'], ['sim', 'シミュレーション', 'SIMULATE']];
+    var href = function (k) { return k === 'map' ? (gh ? 'map.html' : MAP) : gh ? (k === 'menu' ? 'index.html' : k + '.html') : base + (k === 'menu' ? '' : '?page=' + k); };
+    var title = (document.querySelector('.lf-t b') || {}).textContent || '';
+    var file = location.pathname.split('/').pop();
+    var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var side = document.createElement('aside');
+    side.id = 'lfSide';
+    side.innerHTML = '<a class="lg" target="_top" href="' + esc(href('menu')) + '"><small>LIEN FORT</small><b>住宅設備</b></a><nav>' + PAGES.map(function (p) {
+      var on = gh ? file === p[0] + '.html' : title.replace('催事 お客様登録', '催事のお客様登録') === p[1];
+      return '<a target="_top" class="' + (on ? 'on' : '') + '" href="' + esc(href(p[0])) + '"><span>' + p[2] + '</span>' + p[1] + '</a>';
+    }).join('') + '</nav>';
+    document.body.appendChild(side);
+    document.body.classList.add('lf-side');
+  });
+</script>
+<script>
+  // フルネーム表示（2026-11-30）：画面に出る短い名前（「日高」）を「日高 陸人」に置きかえる。表示だけで、選んだ値・記録は短い名前のまま
+  // 対応表は「LINE WORKS」シートの D 列（サーバーの lfNames）。この端末にも覚えておき、開いた直後から置きかえる
+  (function () {
+    var BR = window.LF_BR || '', KEY = 'lfNames' + BR, map = {}; // BR：日報の九州支社（'ky'）は九州の表
+    try { map = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+    var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1 };
+    function fix(root) {
+      if (!root || !Object.keys(map).length) return;
+      var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n, list = [];
+      while ((n = w.nextNode())) list.push(n);
+      list.forEach(function (t) {
+        var s = t.nodeValue, k = s.trim(), p = t.parentNode;
+        if (!k || !map[k] || !p || SKIP[p.nodeName] || (p.closest && p.closest('[contenteditable]'))) return;
+        if (p.nodeName === 'OPTION' && !p.hasAttribute('value')) p.setAttribute('value', k); // 値は短い名前のまま
+        t.nodeValue = s.replace(k, map[k]);
+      });
+    }
+    var busy = false;
+    function run() { if (busy) return; busy = true; try { fix(document.body); } finally { busy = false; } }
+    document.addEventListener('DOMContentLoaded', function () {
+      run();
+      new MutationObserver(function (ms) {
+        if (busy) return;
+        busy = true;
+        try { ms.forEach(function (x) { if (x.type === 'characterData') fix(x.target.parentNode); else x.addedNodes.forEach(function (a) { fix(a.nodeType === 3 ? a.parentNode : a); }); }); }
+        finally { busy = false; }
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+      try {
+        google.script.run.withSuccessHandler(function (r) {
+          map = r || {};
+          try { localStorage.setItem(KEY, JSON.stringify(map)); } catch (e) {}
+          run();
+        }).withFailureHandler(function () {}).lfNames(BR);
+      } catch (e) {}
+    });
+  })();
+</script>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="lf-bar"><a href="index.html" class="lf-back" aria-label="メニュー">‹</a><div class="lf-t"><small>LIEN FORT</small><b>料金シミュレーション</b></div></header>
+
+  <div id="gate" class="card hide">
+    <h3>クローザー用の合言葉</h3>
+    <p class="note">料金シミュレーションはクローザーだけが使えます。最初の1回だけ入れてください（このスマホが覚えます）。</p>
+    <input id="gPass" type="password" autocomplete="off" placeholder="合言葉">
+    <button class="ok" id="gGo">はじめる</button>
+  </div>
+
+  <div id="main" class="hide">
+    <div id="msg"></div>
+    <div class="seg" id="type"><button data-t="pv">太陽光</button><button data-t="bt">蓄電池</button><button data-t="pvbt">太陽光＋蓄電池</button></div>
+
+    <div class="card">
+      <h3>売価 <small id="exTax"></small></h3>
+      <div class="money"><input id="price" inputmode="numeric" placeholder="例：235万" autocomplete="off">
+        <div class="seg" id="tax"><button data-x="in">税込</button><button data-x="ex">税別</button></div></div>
+      <div class="sub2"><span class="note">元請手数料（売価・税別×率）</span><span><input id="rate" inputmode="decimal"> %</span></div>
+    </div>
+
+    <div class="card" id="cSets"><h3>定番セット</h3><p class="note" style="margin:-4px 0 8px;font-size:12px">押すと商品・部材・施工が入ります（売価はそのまま）</p>
+      <div class="sets" id="sets"></div>
+      <button class="add" id="saveSet">＋ 今の組み合わせを定番に保存</button></div>
+
+    <div class="card"><h3>商品 <small id="kw"></small></h3><div id="goods"></div></div>
+    <div class="card"><h3>オプション部材 <small>選んだ商品のメーカーの部材</small></h3><div id="opts"></div>
+      <button class="add" id="addOpt">＋ 部材を足す</button></div>
+    <div class="card"><h3>施工費 <small>組み合わせで自動で入ります</small></h3><div id="works"></div>
+      <button class="add" id="addWork">＋ 施工を足す</button></div>
+    <p class="note" style="font-size:12px;line-height:1.6">商品・部材・施工の単価は ENEOS_料金シュミレーションシートから読みます（すべて税別）。シートで直すと最大5分でアプリにも出ます。</p>
+  </div>
+
+  <div id="res" class="hide">
+    <div class="pf"><small>利益（税別）</small><b id="rProfit">-</b></div>
+    <div><small>利益率</small><b id="rRate">-</b></div>
+    <div><small>原価合計</small><b id="rCost">-</b></div>
+  </div>
+
+  <div id="pick" class="hide">
+    <div class="top"><input id="pickQ" placeholder="文字で探す（例：長州 13）" autocomplete="off"><button id="pickX">閉じる</button></div>
+    <div id="pickList"></div>
+  </div>
+  <div id="overlay"><div class="spinner"></div>読み込み中…</div>
+
+<script>
+  const $ = id => document.getElementById(id);
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const yen = v => (v < 0 ? '-' : '') + '¥' + Math.round(Math.abs(v)).toLocaleString('ja-JP');
+  const norm = s => String(s).normalize('NFKC').toLowerCase().replace(/\s+/g, '');
+  const setBusy = on => document.body.classList.toggle('busy', on);
+
+  // 種類ごとに出す商品（シートの各タブと同じ）。パワコンは太陽光単体だけ（太陽光＋蓄電池はハイブリッドの蓄電池に入る）
+  const KINDS = { panel: ['太陽光パネル', 4, 'kW'], pcs: ['パワコン', 2, '台'], batt: ['蓄電池', 1, '台'], eco: ['エコキュート', 1, '台'] };
+  const USE = { pv: ['panel', 'pcs', 'eco'], bt: ['batt', 'eco'], pvbt: ['panel', 'batt', 'eco'] };
+  // 施工費の自動（仕様書どおり）
+  const W_PV = '太陽光発電工事(電気・設置共）', W_PVECO = '太陽光・エコキュート 設置工事', W_BT = '蓄電池 設置工事', W_PVBT = '太陽光 蓄電池 設置工事',
+        W_ECO = 'エコキュート 設置工事', W_KW = '太陽光 1kw追加';
+
+  let C = null, S = null, picking = null;
+  const blank = () => ({ type: 'pvbt', price: '', tax: 'in', rate: 5, panel: [{}], pcs: [{}], batt: [{}], eco: [{}], opt: [], work: [], off: [] });
+  try { S = JSON.parse(store('simState') || 'null'); } catch (e) {}
+  S = Object.assign(blank(), S || {});
+
+  // ===== 合言葉と読み込み =====
+  function load() {
+    const pass = store('jSimPass');
+    if (!pass) return showGate('');
+    try { const c = JSON.parse(store('simCfg') || 'null'); if (c) { C = c; start(); } } catch (e) {}
+    if (!C) setBusy(true);
+    google.script.run.withSuccessHandler(c => { setBusy(false); C = c; store('simCfg', JSON.stringify(c)); start(); })
+      .withFailureHandler(e => {
+        setBusy(false);
+        if (/クローザー用の合言葉/.test(e.message)) { store('jSimPass', null); store('simCfg', null); C = null; showGate('クローザー用の合言葉が違います'); }
+        else $('msg').textContent = 'エラー：' + e.message + (C ? '（前に読んだ単価で計算しています）' : '');
+      }).simConfig(pass);
+  }
+  function showGate(m) { $('gate').classList.remove('hide'); $('main').classList.add('hide'); $('res').classList.add('hide'); if (m) $('gate').querySelector('p').textContent = m; }
+  $('gGo').onclick = () => { const v = $('gPass').value.trim(); if (!v) return; store('jSimPass', v); $('gate').classList.add('hide'); load(); };
+  $('gPass').onkeydown = e => { if (e.key === 'Enter') $('gGo').onclick(); };
+
+  function start() { $('gate').classList.add('hide'); $('main').classList.remove('hide'); $('res').classList.remove('hide'); render(); }
+
+  // ===== 計算 =====
+  const find = (k, n) => n ? ((k === 'opt' ? C.opt : (k === 'work' || k === 'auto') ? C.work : C[k]) || []).find(x => x.n === n) : null;
+  const qty = l => { const q = parseFloat(String(l.q == null ? '' : l.q).normalize('NFKC')); return isNaN(q) ? 1 : q; };
+  function parsePrice(v) {
+    v = String(v).normalize('NFKC').replace(/[,¥円\s]/g, '');
+    const m = v.match(/^([\d.]+)万([\d]*)$/);
+    return m ? Math.round(parseFloat(m[1]) * 10000 + (Number(m[2]) || 0)) : Number(v) || 0;
+  }
+  function kwTotal() { return USE[S.type].includes('panel') ? S.panel.reduce((s, l) => s + (l.n ? qty(l) : 0), 0) : 0; }
+  // 自動の施工（外したものは S.off に入れて出さない）
+  function autoWork() {
+    const u = USE[S.type], eco = S.eco.some(l => l.n), pv = u.includes('panel'), bt = u.includes('batt'), out = [];
+    if (pv && bt) { out.push([W_PVBT, 1]); if (eco) out.push([W_ECO, 1]); }
+    else if (pv) out.push([eco ? W_PVECO : W_PV, 1]);
+    else if (bt) { out.push([W_BT, 1]); if (eco) out.push([W_ECO, 1]); }
+    const kw = kwTotal();
+    if (pv && kw > 5) out.push([W_KW, Math.round((kw - 5) * 10) / 10]);
+    return out.filter(([n]) => !S.off.includes(n) && find('work', n)).map(([n, q]) => ({ n: n, q: q, auto: true }));
+  }
+  function lines() {
+    const L = [];
+    USE[S.type].forEach(k => S[k].forEach(l => { const f = find(k, l.n); if (f) L.push({ k: k, f: f, q: qty(l) }); }));
+    S.opt.forEach(l => { const f = find('opt', l.n); if (f) L.push({ k: 'opt', f: f, q: qty(l) }); });
+    autoWork().concat(S.work).forEach(l => { const f = find('work', l.n); if (f) L.push({ k: 'work', f: f, q: qty(l) }); });
+    return L;
+  }
+  function calc() {
+    const price = parsePrice(S.price), ex = S.tax === 'in' ? price / 1.1 : price;
+    const rate = parseFloat(String(S.rate).normalize('NFKC')) || 0, fee = ex * rate / 100;
+    const cost = lines().reduce((s, l) => s + l.f.p * l.q, 0) + fee, profit = ex - cost;
+    $('exTax').textContent = price ? (S.tax === 'in' ? '税別 ' + yen(ex) : '税込 ' + yen(ex * 1.1)) + '・手数料 ' + yen(fee) : '';
+    $('rProfit').textContent = price ? yen(profit) : '-';
+    $('rRate').textContent = price ? (profit / ex * 100).toFixed(1) + '%' : '-';
+    $('rCost').textContent = yen(cost);
+    [$('rProfit'), $('rRate')].forEach(e => e.classList.toggle('neg', price > 0 && profit < 0));
+    const kw = kwTotal(); $('kw').textContent = kw ? '太陽光 ' + kw + 'kW' : '';
+    store('simState', JSON.stringify(S));
+  }
+
+  // ===== 画面 =====
+  function lineHtml(k, l, i, label, unit) {
+    const f = find(k, l.n);
+    return '<div class="ln" data-k="' + k + '" data-i="' + i + '">' +
+      '<button class="nm' + (f ? '' : ' empty') + '" data-act="pick">' + (f ? esc(f.n) + (l.auto ? '<span class="tag">自動</span>' : '') + '<small class="note">' + esc([f.u, f.m].filter(Boolean).join('・')) + '</small>' : '＋ ' + esc(label) + 'を選ぶ') + '</button>' +
+      '<input data-act="q" inputmode="decimal" value="' + esc(l.q == null ? '' : l.q) + '" placeholder="' + (unit === 'kW' ? 'kW' : '1') + '" aria-label="数量">' +
+      '<span class="yen">' + (f ? yen(f.p * qty(l)) : '') + '</span>' +
+      '<button class="x" data-act="x" aria-label="外す">✕</button></div>';
+  }
+  function render() {
+    if (!C) return;
+    document.querySelectorAll('#type button').forEach(b => b.classList.toggle('on', b.dataset.t === S.type));
+    document.querySelectorAll('#tax button').forEach(b => b.classList.toggle('on', b.dataset.x === S.tax));
+    if (document.activeElement !== $('price')) $('price').value = S.price ? parsePrice(S.price).toLocaleString('ja-JP') : '';
+    $('rate').value = S.rate;
+    let h = '';
+    USE[S.type].forEach(k => {
+      const [label, max, unit] = KINDS[k];
+      S[k].forEach((l, i) => h += lineHtml(k, l, i, label, unit));
+      if (S[k].length < max && S[k].every(l => l.n)) h += '<button class="add" data-add="' + k + '">＋ ' + label + 'を足す</button>';
+    });
+    $('goods').innerHTML = h;
+    $('opts').innerHTML = S.opt.map((l, i) => lineHtml('opt', l, i, '部材')).join('') || '<p class="note" style="margin:0;font-size:13px">なし</p>';
+    $('addOpt').classList.toggle('hide', S.opt.length >= 6);
+    const aw = autoWork();
+    $('works').innerHTML = aw.map((l, i) => lineHtml('auto', l, i, '施工')).join('') + S.work.map((l, i) => lineHtml('work', l, i, '施工')).join('') ||
+      '<p class="note" style="margin:0;font-size:13px">なし</p>';
+    $('addWork').classList.toggle('hide', S.work.length >= 8);
+    const me = store('simMe') || '';
+    $('sets').innerHTML = (C.sets || []).map(s => '<button data-set="' + esc(s.id) + '">' + esc(s.name) + '</button>' +
+      ((C.admin || (me && s.by === me)) ? '<button class="del" data-del="' + esc(s.id) + '" aria-label="' + esc(s.name) + 'を消す">✕</button>' : '')).join('') ||
+      '<p class="note" style="margin:0;font-size:13px">まだありません</p>';
+    calc();
+  }
+
+  // 押したとき（行の中のボタン・数量）
+  function lineOf(el) { const r = el.closest('.ln'); return r ? { k: r.dataset.k, i: Number(r.dataset.i) } : null; }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || !C) return;
+    if (b.dataset.t) { S.type = b.dataset.t; S.off = []; return render(); }
+    if (b.dataset.x) { S.tax = b.dataset.x; return render(); }
+    if (b.dataset.add) { S[b.dataset.add].push({}); return openPick(b.dataset.add, S[b.dataset.add].length - 1); }
+    if (b.dataset.set) return applySet(b.dataset.set);
+    if (b.dataset.del) return delSet(b.dataset.del);
+    const L = lineOf(b); if (!L) return;
+    if (b.dataset.act === 'pick') {
+      if (L.k === 'auto') { const a = autoWork()[L.i]; S.off.push(a.n); S.work.push({ n: a.n, q: a.q }); return openPick('work', S.work.length - 1); }
+      return openPick(L.k, L.i);
+    }
+    if (b.dataset.act === 'x') {
+      if (L.k === 'auto') S.off.push(autoWork()[L.i].n);
+      else if (['opt', 'work'].includes(L.k) || S[L.k].length > 1) S[L.k].splice(L.i, 1);
+      else S[L.k][0] = {};
+      render();
+    }
+  });
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (t.id === 'price') { S.price = t.value; return calc(); }
+    if (t.id === 'rate') { S.rate = t.value; return calc(); }
+    const L = lineOf(t); if (!L || t.dataset.act !== 'q') return;
+    if (L.k === 'auto') return;
+    S[L.k][L.i].q = t.value;
+    const f = find(L.k, S[L.k][L.i].n); t.parentNode.querySelector('.yen').textContent = f ? yen(f.p * qty(S[L.k][L.i])) : '';
+    if (L.k === 'panel') refreshWorks();
+    calc();
+  });
+  // 自動の施工だけ描き直す（kW が変わったとき。入力中の欄は描き直さない）
+  function refreshWorks() {
+    const aw = autoWork();
+    $('works').innerHTML = aw.map((l, i) => lineHtml('auto', l, i, '施工')).join('') + S.work.map((l, i) => lineHtml('work', l, i, '施工')).join('') || '<p class="note" style="margin:0;font-size:13px">なし</p>';
+  }
+  $('price').onblur = () => render();
+  document.querySelectorAll('#works').forEach(w => w.addEventListener('focusin', e => { if (e.target.dataset.act === 'q' && lineOf(e.target).k === 'auto') e.target.blur(); }));
+
+  // ===== 選ぶ画面 =====
+  function choices(k) {
+    if (k === 'work') return C.work;
+    if (k !== 'opt') return C[k] || [];
+    // 選んだ商品の名前の先頭 → メーカー対応表の【】名 → その部材だけ
+    const names = USE[S.type].flatMap(x => S[x].map(l => l.n).filter(Boolean));
+    const tags = new Set(C.maker.filter(([pre]) => names.some(n => n.startsWith(pre))).map(([, t]) => '【' + t + '】'));
+    return C.opt.filter(o => [...tags].some(t => o.n.startsWith(t)));
+  }
+  function openPick(k, i) {
+    picking = { k: k, i: i };
+    $('pickQ').value = ''; $('pick').classList.remove('hide'); drawPick();
+    setTimeout(() => $('pickQ').focus(), 50);
+  }
+  function drawPick() {
+    const words = $('pickQ').value.split(/\s+/).map(norm).filter(Boolean);
+    const list = choices(picking.k).filter(x => words.every(w => norm(x.n + ' ' + (x.m || '')).includes(w)));
+    $('pickList').innerHTML = list.map((x, j) => '<button data-j="' + j + '"><b>' + yen(x.p) + (x.u ? '<small class="note">/' + esc(x.u) + '</small>' : '') + '</b>' + esc(x.n) +
+      (x.m ? '<small class="note">' + esc(x.m) + '</small>' : '') + '</button>').join('') ||
+      '<p class="none note">' + (picking.k === 'opt' && !choices('opt').length ? '先に商品を選んでください（選んだ商品のメーカーの部材が出ます）' : '見つかりません') + '</p>';
+    $('pickList').onclick = e => { const b = e.target.closest('button'); if (b) { closePick(list[Number(b.dataset.j)]); } };
+  }
+  function closePick(x) {
+    $('pick').classList.add('hide');
+    if (picking && picking.who) { picking = null; $('pickQ').oninput = drawPick; return; }
+    const { k, i } = picking; picking = null;
+    if (k === 'opt' || k === 'work') { if (!S[k][i]) S[k][i] = {}; }
+    if (x) S[k][i] = Object.assign(S[k][i] || {}, { n: x.n });
+    else if (!S[k][i] || !S[k][i].n) { if (['opt', 'work'].includes(k) || S[k].length > 1) S[k].splice(i, 1); }
+    if (k === 'panel' && x && !S[k][i].q) S[k][i].q = 5; // パネルは kW を入れる（最初は5）
+    render();
+  }
+  $('pickQ').oninput = drawPick;
+  $('pickX').onclick = () => closePick(null);
+  $('addOpt').onclick = () => { S.opt.push({}); openPick('opt', S.opt.length - 1); };
+  $('addWork').onclick = () => { S.work.push({}); openPick('work', S.work.length - 1); };
+
+  // ===== 定番セット（全員で共有。売価は入れない） =====
+  function current() {
+    const pick = a => a.filter(l => l.n).map(l => ({ n: l.n, q: l.q }));
+    const out = { type: S.type, rate: S.rate, opt: pick(S.opt), work: pick(S.work), off: S.off.slice() };
+    USE[S.type].forEach(k => out[k] = pick(S[k]));
+    return out;
+  }
+  function applySet(id) {
+    const s = (C.sets || []).find(x => x.id === id); if (!s) return;
+    const v = s.set, b = blank();
+    S = Object.assign(b, { price: S.price, tax: S.tax }, v);
+    Object.keys(KINDS).forEach(k => { if (!S[k] || !S[k].length) S[k] = [{}]; });
+    $('msg').textContent = '「' + s.name + '」を入れました';
+    render();
+  }
+  function who(cb) {
+    let me = store('simMe');
+    if (me) return cb(me);
+    // 最初の1回：自分の名前を選ぶ（定番を消せるのは作った人）
+    picking = { who: true };
+    $('pickQ').value = ''; $('pick').classList.remove('hide');
+    const draw = () => {
+      const w = norm($('pickQ').value), list = (C.closers || []).filter(n => !w || norm(n).includes(w));
+      $('pickList').innerHTML = '<p class="note" style="font-size:13px">あなたの名前を選んでください（最初の1回だけ）</p>' + list.map((n, j) => '<button data-j="' + j + '">' + esc(n) + '</button>').join('');
+      $('pickList').onclick = e => { const b = e.target.closest('button'); if (!b) return; store('simMe', list[Number(b.dataset.j)]); $('pick').classList.add('hide'); $('pickQ').oninput = drawPick; picking = null; cb(store('simMe')); };
+    };
+    $('pickQ').oninput = draw; draw();
+  }
+  $('saveSet').onclick = () => {
+    const cur = current();
+    if (!USE[S.type].some(k => (cur[k] || []).length)) { $('msg').textContent = '先に商品を選んでください'; return; }
+    who(me => {
+      const name = prompt('定番セットの名前（例：長州 5kW＋13kWh）\n同じ名前があれば上書きします');
+      if (!name || !name.trim()) return;
+      setBusy(true);
+      google.script.run.withSuccessHandler(sets => { setBusy(false); C.sets = sets; store('simCfg', JSON.stringify(C)); $('msg').textContent = '「' + name.trim() + '」を保存しました'; render(); })
+        .withFailureHandler(e => { setBusy(false); alert(e.message); }).simSetSave(store('jSimPass'), name.trim(), me, cur);
+    });
+  };
+  function delSet(id) {
+    const s = (C.sets || []).find(x => x.id === id); if (!s) return;
+    if (!confirm('定番セット「' + s.name + '」を消しますか？')) return;
+    setBusy(true);
+    google.script.run.withSuccessHandler(sets => { setBusy(false); C.sets = sets; store('simCfg', JSON.stringify(C)); render(); })
+      .withFailureHandler(e => { setBusy(false); alert(e.message); }).simSetDelete(store('jSimPass'), id, store('simMe') || '');
+  }
+
+  load();
+</script>
+</body>
+</html>
