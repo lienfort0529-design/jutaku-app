@@ -230,7 +230,7 @@
     var MAP = 'map.html';
     var PAGES = [['yotei', '商談予定', 'SCHEDULE'], ['tataki', '叩きカウンター', 'COUNTER'],
                  ['saiji', '催事', 'REPORT'], ['sales', '売上', 'SALES'],
-                 ['kpi', 'KPI・ランキング', 'KPI'], ['settings', '設定', 'SETTINGS'], ['map', '営業マップ', 'MAP'], ['sim', 'エネオス料金シュミレーション', 'SIMULATE']];
+                 ['kpi', 'KPI・ランキング', 'KPI'], ['settings', '設定', 'SETTINGS'], ['map', '営業マップ', 'MAP'], ['sim', 'エネオス料金シュミレーション', 'SIMULATE'], ['simk', 'コーナン料金シュミレーション', 'SIMULATE']];
     var href = function (k) { return k === 'map' ? (gh ? 'map.html' : MAP) : gh ? (k === 'menu' ? 'index.html' : k + '.html') : base + (k === 'menu' ? '' : '?page=' + k); };
     var title = (document.querySelector('.lf-t b') || {}).textContent || '';
     var file = location.pathname.split('/').pop();
@@ -311,11 +311,11 @@
       <button class="add" id="saveSet">＋ 今の組み合わせを定番に保存</button></div>
 
     <div class="card"><h3>商品 <small id="kw"></small></h3><div id="goods"></div></div>
-    <div class="card"><h3>オプション部材 <small>選んだ商品のメーカーの部材</small></h3><div id="opts"></div>
+    <div class="card" id="cOpt"><h3>オプション部材 <small>選んだ商品のメーカーの部材</small></h3><div id="opts"></div>
       <button class="add" id="addOpt">＋ 部材を足す</button></div>
     <div class="card"><h3>施工費 <small>組み合わせで自動で入ります</small></h3><div id="works"></div>
       <button class="add" id="addWork">＋ 施工を足す</button></div>
-    <p class="note" style="font-size:12px;line-height:1.6">商品・部材・施工の単価は ENEOS_料金シュミレーションシートから読みます（すべて税別）。シートで直すと最大5分でアプリにも出ます。</p>
+    <p class="note" style="font-size:12px;line-height:1.6">商品・部材・施工の単価は各社の料金シミュレーションのシートから読みます（すべて税別）。シートで直すと最大5分でアプリにも出ます。</p>
   </div>
 
   <div id="res" class="hide">
@@ -345,23 +345,25 @@
   const W_PV = '太陽光発電工事(電気・設置共）', W_PVECO = '太陽光・エコキュート 設置工事', W_BT = '蓄電池 設置工事', W_PVBT = '太陽光 蓄電池 設置工事',
         W_ECO = 'エコキュート 設置工事', W_KW = '太陽光 1kw追加';
 
+  // エネオス（?page=sim）とコーナン（?page=simk）で同じ画面を使う。スマホの保存は会社ごとに分ける
+  const BRAND = '' === 'konan' ? 'konan' : 'eneos', SFX = BRAND === 'konan' ? 'K' : '';
   let C = null, S = null, picking = null;
-  const blank = () => ({ type: 'pvbt', price: '', tax: 'in', rate: 5, panel: [{}], pcs: [{}], batt: [{}], eco: [{}], opt: [], work: [], off: [] });
-  try { S = JSON.parse(store('simState') || 'null'); } catch (e) {}
+  const blank = () => ({ type: 'pvbt', price: '', tax: 'in', rate: BRAND === 'konan' ? 15 : 5, panel: [{}], pcs: [{}], batt: [{}], eco: [{}], opt: [], work: [], off: [] });
+  try { S = JSON.parse(store('simState' + SFX) || 'null'); } catch (e) {}
   S = Object.assign(blank(), S || {});
 
   // ===== 合言葉と読み込み =====
   function load() {
     const pass = store('jSimPass');
     if (!pass) return showGate('');
-    try { const c = JSON.parse(store('simCfg') || 'null'); if (c) { C = c; start(); } } catch (e) {}
+    try { const c = JSON.parse(store('simCfg' + SFX) || 'null'); if (c) { C = c; start(); } } catch (e) {}
     if (!C) setBusy(true);
-    google.script.run.withSuccessHandler(c => { setBusy(false); C = c; store('simCfg', JSON.stringify(c)); start(); })
+    google.script.run.withSuccessHandler(c => { setBusy(false); C = c; store('simCfg' + SFX, JSON.stringify(c)); start(); })
       .withFailureHandler(e => {
         setBusy(false);
-        if (/クローザー用の合言葉/.test(e.message)) { store('jSimPass', null); store('simCfg', null); C = null; showGate('クローザー用の合言葉が違います'); }
+        if (/クローザー用の合言葉/.test(e.message)) { store('jSimPass', null); store('simCfg' + SFX, null); C = null; showGate('クローザー用の合言葉が違います'); }
         else $('msg').textContent = 'エラー：' + e.message + (C ? '（前に読んだ単価で計算しています）' : '');
-      }).simConfig(pass);
+      }).simConfig(pass, BRAND);
   }
   function showGate(m) { $('gate').classList.remove('hide'); $('main').classList.add('hide'); $('res').classList.add('hide'); if (m) $('gate').querySelector('p').textContent = m; }
   $('gGo').onclick = () => { const v = $('gPass').value.trim(); if (!v) return; store('jSimPass', v); $('gate').classList.add('hide'); load(); };
@@ -405,7 +407,7 @@
     $('rCost').textContent = yen(cost);
     [$('rProfit'), $('rRate')].forEach(e => e.classList.toggle('neg', price > 0 && profit < 0));
     const kw = kwTotal(); $('kw').textContent = kw ? '太陽光 ' + kw + 'kW' : '';
-    store('simState', JSON.stringify(S));
+    store('simState' + SFX, JSON.stringify(S));
   }
 
   // ===== 画面 =====
@@ -432,6 +434,7 @@
     $('goods').innerHTML = h;
     $('opts').innerHTML = S.opt.map((l, i) => lineHtml('opt', l, i, '部材')).join('') || '<p class="note" style="margin:0;font-size:13px">なし</p>';
     $('addOpt').classList.toggle('hide', S.opt.length >= 6);
+    $('cOpt').classList.toggle('hide', !(C.opt || []).length); // コーナンは部材なし
     const aw = autoWork();
     $('works').innerHTML = aw.map((l, i) => lineHtml('auto', l, i, '施工')).join('') + S.work.map((l, i) => lineHtml('work', l, i, '施工')).join('') ||
       '<p class="note" style="margin:0;font-size:13px">なし</p>';
@@ -555,16 +558,16 @@
       const name = prompt('定番セットの名前（例：長州 5kW＋13kWh）\n同じ名前があれば上書きします');
       if (!name || !name.trim()) return;
       setBusy(true);
-      google.script.run.withSuccessHandler(sets => { setBusy(false); C.sets = sets; store('simCfg', JSON.stringify(C)); $('msg').textContent = '「' + name.trim() + '」を保存しました'; render(); })
-        .withFailureHandler(e => { setBusy(false); alert(e.message); }).simSetSave(store('jSimPass'), name.trim(), me, cur);
+      google.script.run.withSuccessHandler(sets => { setBusy(false); C.sets = sets; store('simCfg' + SFX, JSON.stringify(C)); $('msg').textContent = '「' + name.trim() + '」を保存しました'; render(); })
+        .withFailureHandler(e => { setBusy(false); alert(e.message); }).simSetSave(store('jSimPass'), name.trim(), me, cur, BRAND);
     });
   };
   function delSet(id) {
     const s = (C.sets || []).find(x => x.id === id); if (!s) return;
     if (!confirm('定番セット「' + s.name + '」を消しますか？')) return;
     setBusy(true);
-    google.script.run.withSuccessHandler(sets => { setBusy(false); C.sets = sets; store('simCfg', JSON.stringify(C)); render(); })
-      .withFailureHandler(e => { setBusy(false); alert(e.message); }).simSetDelete(store('jSimPass'), id, store('simMe') || '');
+    google.script.run.withSuccessHandler(sets => { setBusy(false); C.sets = sets; store('simCfg' + SFX, JSON.stringify(C)); render(); })
+      .withFailureHandler(e => { setBusy(false); alert(e.message); }).simSetDelete(store('jSimPass'), id, store('simMe') || '', BRAND);
   }
 
   load();
