@@ -21,16 +21,23 @@
   label { display: block; font-size: 14px; color: #555; margin: 14px 0 4px; font-weight: 600; }
   label small { font-weight: 400; color: #888; }
   select, input, textarea { width: 100%; font-size: 17px; padding: 10px; border-radius: 10px; border: 1px solid #ccc; background: #fff; font-family: inherit; }
-  textarea { min-height: 76px; resize: vertical; line-height: 1.5; }
+  textarea { min-height: 70px; resize: vertical; line-height: 1.5; }
   .card { background: #fff; border-radius: 12px; padding: 12px 14px; margin-top: 12px; }
   .card h3 { margin: 0 0 8px; font-size: 15px; color: #2c6fbb; }
+  .card h3 small { color: #888; font-weight: 400; }
+  .sec { margin: 22px 0 0; font-size: 16px; font-weight: 700; color: #2c6fbb; border-bottom: 2px solid #dbe6f3; padding-bottom: 4px; }
   .row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 15px; border-bottom: 1px solid #f0f0f0; }
   .row:last-child { border-bottom: 0; }
-  .row b { font-size: 16px; }
-  .ok { color: #27ae60; } .ng { color: #d35400; }
+  .row b { font-size: 16px; text-align: right; }
+  .ok { color: #27ae60; } .ng { color: #d35400; } .mute { color: #888; font-weight: 400; font-size: 13px; }
   .goal { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; align-items: end; }
   .goal button { padding: 11px 14px; font-size: 15px; border: 0; border-radius: 10px; background: #2c6fbb; color: #fff; font-weight: 600; }
-  .prev { background: #fff8e1; border-radius: 10px; padding: 8px 10px; font-size: 14px; color: #6b5300; margin-bottom: 6px; }
+  .prev { background: #fff8e1; border-radius: 10px; padding: 8px 10px; font-size: 14px; color: #6b5300; margin-bottom: 6px; white-space: pre-wrap; }
+  .vb { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .vb button { padding: 10px 2px; font-size: 14px; border: 1px solid #ccc; border-radius: 10px; background: #fff; color: #333; }
+  .vb button.on { background: #2c6fbb; border-color: #2c6fbb; color: #fff; font-weight: 600; }
+  .need { margin-top: 8px; background: #eef4fb; border-radius: 10px; padding: 10px; font-size: 15px; line-height: 1.6; }
+  .need b { font-size: 18px; color: #1d4f8a; }
   .send { width: 100%; margin: 22px 0 10px; padding: 16px; font-size: 18px; font-weight: 600; border: 0; border-radius: 12px; background: #27ae60; color: #fff; }
   .send:disabled { opacity: .5; }
   #msg { text-align: center; min-height: 20px; font-size: 15px; font-weight: 600; white-space: pre-line; }
@@ -38,6 +45,7 @@
   .hide { display: none; }
   .note { font-size: 13px; color: #888; margin-top: 8px; line-height: 1.5; }
 </style>
+<script>window.LF_BR = '';</script>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Oswald:wght@400;500&family=Shippori+Mincho+B1:wght@700&display=swap" rel="stylesheet">
 <script>
   // 明るい・暗い：端末の設定に合わせる。右上のボタンで切り替えると、その端末に覚える（lfTheme）
@@ -199,10 +207,10 @@
     var gh = /github\.io$/.test(location.hostname);
     var a0 = document.querySelector('a.lf-back, a[href*="?page="]');
     var base = a0 ? a0.href.split('?')[0] : '';
-    var MAP = 'map.html';
+    var MAP = 'https://lienfort0529-design.github.io/jutaku-app/map.html';
     var PAGES = [['yotei', '商談予定', 'SCHEDULE'], ['tataki', '叩きカウンター', 'COUNTER'],
                  ['saiji', '催事', 'REPORT'], ['sales', '売上', 'SALES'],
-                 ['kpi', 'KPI・ランキング', 'KPI'], ['settings', '設定', 'SETTINGS'], ['map', '営業マップ', 'MAP']];
+                 ['kpi', 'KPI・ランキング', 'KPI'], ['settings', '設定', 'SETTINGS'], ['map', '営業マップ', 'MAP'], ['sim', 'エネオス料金シュミレーション', 'SIMULATE'], ['simk', 'コーナン料金シュミレーション', 'SIMULATE']];
     var href = function (k) { return k === 'map' ? (gh ? 'map.html' : MAP) : gh ? (k === 'menu' ? 'index.html' : k + '.html') : base + (k === 'menu' ? '' : '?page=' + k); };
     var title = (document.querySelector('.lf-t b') || {}).textContent || '';
     var file = location.pathname.split('/').pop();
@@ -217,6 +225,44 @@
     document.body.classList.add('lf-side');
   });
 </script>
+<script>
+  // フルネーム表示（2026-11-30）：画面に出る短い名前（「日高」）を「日高 陸人」に置きかえる。表示だけで、選んだ値・記録は短い名前のまま
+  // 対応表は「LINE WORKS」シートの D 列（サーバーの lfNames）。この端末にも覚えておき、開いた直後から置きかえる
+  (function () {
+    var BR = window.LF_BR || '', KEY = 'lfNames' + BR, map = {}; // BR：日報の九州支社（'ky'）は九州の表
+    try { map = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+    var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1 };
+    function fix(root) {
+      if (!root || !Object.keys(map).length) return;
+      var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n, list = [];
+      while ((n = w.nextNode())) list.push(n);
+      list.forEach(function (t) {
+        var s = t.nodeValue, k = s.trim(), p = t.parentNode;
+        if (!k || !map[k] || !p || SKIP[p.nodeName] || (p.closest && p.closest('[contenteditable]'))) return;
+        if (p.nodeName === 'OPTION' && !p.hasAttribute('value')) p.setAttribute('value', k); // 値は短い名前のまま
+        t.nodeValue = s.replace(k, map[k]);
+      });
+    }
+    var busy = false;
+    function run() { if (busy) return; busy = true; try { fix(document.body); } finally { busy = false; } }
+    document.addEventListener('DOMContentLoaded', function () {
+      run();
+      new MutationObserver(function (ms) {
+        if (busy) return;
+        busy = true;
+        try { ms.forEach(function (x) { if (x.type === 'characterData') fix(x.target.parentNode); else x.addedNodes.forEach(function (a) { fix(a.nodeType === 3 ? a.parentNode : a); }); }); }
+        finally { busy = false; }
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+      try {
+        google.script.run.withSuccessHandler(function (r) {
+          map = r || {};
+          try { localStorage.setItem(KEY, JSON.stringify(map)); } catch (e) {}
+          run();
+        }).withFailureHandler(function () {}).lfNames(BR);
+      } catch (e) {}
+    });
+  })();
+</script>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -228,13 +274,10 @@
   <div id="body" class="hide">
     <div id="sentBox" class="done hide"></div>
 
-    <div class="card">
-      <h3>Do（今日の結果）<small style="color:#888;font-weight:400">アプリの記録から自動</small></h3>
-      <div id="nums"></div>
-    </div>
-
+    <div class="sec">Plan（今日の計画）</div>
+    <div class="card"><div id="plan"></div></div>
     <div class="card" id="cGoalCard">
-      <h3>今日の目標（クローザー）<small style="color:#888;font-weight:400">朝に入れる・その日のうちは直せる</small></h3>
+      <h3>今日の目標（クローザー）<small>朝に入れる・その日のうちは直せる</small></h3>
       <div class="goal">
         <div><label style="margin-top:0">商談</label><input id="gm" type="number" inputmode="numeric" min="0"></div>
         <div><label style="margin-top:0">成約</label><input id="gw" type="number" inputmode="numeric" min="0"></div>
@@ -242,27 +285,60 @@
       </div>
     </div>
 
-    <label>Check（なぜそうなった？）<small>目標との差の理由</small></label>
-    <textarea id="why" maxlength="500" placeholder="例）昼過ぎの時間帯に留守が多かった"></textarea>
+    <div class="sec">Do（今日の結果）<span class="mute">　アプリの記録から自動</span></div>
+    <div class="card"><div id="nums"></div></div>
 
+    <div class="sec">Check</div>
     <div id="triedBox">
-      <label>昨日のActを試した結果</label>
+      <label>前回のActを試した結果</label>
       <div class="prev" id="prevAct"></div>
-      <textarea id="tried" maxlength="500" placeholder="例）一言目を変えたら、話を聞いてくれる人が増えた → 続ける"></textarea>
+      <div class="vb" id="vb">
+        <button data-v="o">◯ 効いた</button><button data-v="s">△ 少し</button><button data-v="x">✕ 効かず</button><button data-v="n">ー 試せず</button>
+      </div>
+      <textarea id="tried" maxlength="500" style="margin-top:8px" placeholder="数字でどう変わった？ 例）13〜15時の対面が 3→6 に増えた"></textarea>
     </div>
+    <label>良かったこと（続ける）<small>なければ空でOK</small></label>
+    <textarea id="good" maxlength="500" placeholder="例）一言目を変えたら、話を聞いてくれる人が増えた"></textarea>
+    <label>いちばんの課題と原因<small>どこで落ちた？（叩き・対面・アポ）</small></label>
+    <textarea id="why" maxlength="500" placeholder="例）対面率が低い。インターホン越しで断られている"></textarea>
 
-    <label>Act（明日変えること）<small>1つだけ</small></label>
-    <textarea id="act" maxlength="500" placeholder="例）留守の多い13〜15時は、戸建て以外のエリアを回る"></textarea>
+    <div class="sec">Act（次の稼働で変えること）</div>
+    <label>何を変える？<small>1つだけ・具体的に</small></label>
+    <textarea id="act" maxlength="500" placeholder="例）インターホンでは名乗らず、まず「近くで工事の挨拶を…」から入る"></textarea>
+    <label>どの数字で確かめる？</label>
+    <input id="metric" maxlength="100" placeholder="例）対面率 16% → 20%">
+
+    <div class="sec">次の稼働日の目標</div>
+    <div class="card">
+      <label style="margin-top:0">次の稼働日<small>毎日入らない人は、次に入る日を選ぶ</small></label>
+      <select id="nextDay"></select>
+      <div id="nextT">
+        <label>アポ（件）</label>
+        <input id="nextA" type="number" inputmode="numeric" min="0">
+        <div class="need" id="needT"></div>
+      </div>
+      <div id="nextC">
+        <label>成約（件）</label>
+        <input id="nextWon" type="number" inputmode="numeric" min="0">
+        <div class="need" id="needC"></div>
+      </div>
+      <div class="note">送ると、逆算した数が選んだ日の「今日の目標」に入ります（その日の朝に叩きカウンターで直せます）</div>
+    </div>
 
     <button class="send" id="send">日報を送る（LINE WORKSに流れます）</button>
     <div id="msg"></div>
-    <div class="note">締切は22時。同じ日に送り直すと上書きして「修正」としてグループに流れます。叩きの目標は叩きカウンターの「今日の目標」です。</div>
+    <div class="note">締切は22時。同じ日に送り直すと上書きして「修正」としてグループに流れます。</div>
   </div>
 
 <script>
   const $ = id => document.getElementById(id);
   const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} };
-  let D = null, busy = false;
+  const FIELDS = ['tried', 'good', 'why', 'act', 'metric'];
+  const VL = { '◯': 'o', '△': 's', '✕': 'x', 'ー': 'n' };
+  const pc = v => Math.round(v * 100) + '%';
+  const up = v => Math.ceil(v - 1e-9);
+  const BR = ''; // 'ky' なら九州支社
+  let D = null, busy = false, verdict = '';
 
   function diff(v, g) {
     if (g == null) return '';
@@ -270,44 +346,104 @@
     return d >= 0 ? ' <span class="ok">+' + d + ' ✅</span>' : ' <span class="ng">−' + (-d) + ' ⚠️</span>';
   }
   function row(label, v, g, extra) {
-    return '<div class="row"><span>' + label + (g != null ? '<small style="color:#888">（目標 ' + g + '）</small>' : '') + '</span><b>' + v + (extra || '') + diff(v, g) + '</b></div>';
+    return '<div class="row"><span>' + label + (g != null ? '<span class="mute">（目標 ' + g + '）</span>' : '') + '</span><b>' + v + (extra || '') + diff(v, g) + '</b></div>';
+  }
+  function rateRow(label, v, base, prev) {
+    if (!base) return '';
+    const now = v / base, cmp = prev ? '<span class="mute">（直近 ' + pc(prev) + '）</span>' : '';
+    return '<div class="row"><span>' + label + '</span><b>' + pc(now) + ' ' + cmp + '</b></div>';
+  }
+
+  // 明日の目標の逆算（サーバーの dNeed_ と同じ計算）
+  function renderNeed() {
+    if (!D || !D.name) return;
+    const r = D.rates;
+    if (D.role.t) {
+      const a = $('nextA').value === '' ? null : Number($('nextA').value);
+      let h = '';
+      if (a == null) h = 'アポ数を入れると、必要な叩き数が出ます';
+      else {
+        const t = r.apo ? up(a / r.apo) : null, k = t != null && r.face ? up(t / r.face) : null;
+        h = 'アポ <b>' + a + '</b> 件 → 必要な対面 <b>' + (t == null ? '—' : t) + '</b> 件 → 必要な叩き <b>' + (k == null ? '—' : k) + '</b> 件';
+        if (k != null && D.t.k) h += '<br>今日の叩き ' + D.t.k + ' だとアポ見込み ' + (D.t.k * r.face * r.apo).toFixed(1) + ' 件' + (k > D.t.k ? '（あと <b>' + (k - D.t.k) + '</b> 叩き必要）' : '（叩きは足りる）');
+      }
+      h += '<div class="mute">' + (r.tTeam ? 'データが少ないのでチーム平均の率' : '直近' + r.tDays + '稼働日の率') + '：対面率 ' + pc(r.face) + '・アポ率 ' + pc(r.apo) + '</div>';
+      $('needT').innerHTML = h;
+    }
+    if (D.role.c) {
+      const w = $('nextWon').value === '' ? null : Number($('nextWon').value);
+      let h = w == null ? '成約数を入れると、必要な商談数が出ます' : '成約 <b>' + w + '</b> 件 → 必要な商談 <b>' + (r.win ? up(w / r.win) : '—') + '</b> 件';
+      h += '<div class="mute">' + (r.cTeam ? 'データが少ないのでチーム平均' : '直近' + r.cDays + '稼働日') + 'の成約率 ' + pc(r.win) + '</div>';
+      $('needC').innerHTML = h;
+    }
+  }
+
+  function setVerdict(v) {
+    verdict = v;
+    document.querySelectorAll('#vb button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+    if (D && D.name) store('dDraft:' + D.name + ':verdict', v);
   }
 
   function render() {
     $('day').textContent = D.label + '　締切 22時';
     if (!D.name) { $('body').classList.add('hide'); return; }
     $('body').classList.remove('hide');
+    const pr = D.prevRates;
+    // Plan
+    let p = '';
+    if (D.role.t) p += D.gt ? row('叩きの目標', '叩き ' + D.gt.k + '／対面 ' + D.gt.t + '／アポ ' + D.gt.a) : '<div class="note">今日の叩きの目標がまだです（叩きカウンターで入れます）</div>';
+    if (D.role.c) p += D.gc ? row('商談の目標', '商談 ' + D.gc.m + '／成約 ' + D.gc.won) : '';
+    p += '<div class="row"><span>今日試すこと</span><b style="font-weight:400;font-size:14px;max-width:70%">' + (D.prevAct ? esc(D.prevAct) : '<span class="mute">前の日のActなし</span>') + '</b></div>';
+    $('plan').innerHTML = p;
+    $('cGoalCard').classList.toggle('hide', !D.role.c);
+    $('gm').value = D.gc ? D.gc.m : ''; $('gw').value = D.gc ? D.gc.won : '';
+    // Do
     let h = '';
     if (D.role.t) {
       const t = D.t, g = D.gt;
       h += row('叩き', t.k, g && g.k) + row('対面', t.t, g && g.t) +
-        row('アポ', t.a, g && g.a, '<small style="color:#888;font-weight:400">（両面 ' + t.ry + '・片面 ' + t.ka + '）</small>');
-      if (!g) h += '<div class="note">今日の目標がまだです（叩きカウンターで入れます）</div>';
+        row('アポ', t.a, g && g.a, '<span class="mute">（両面 ' + t.ry + '・片面 ' + t.ka + '）</span>') +
+        rateRow('対面率', t.t, t.k, pr.face) + rateRow('アポ率', t.a, t.t, pr.apo);
     }
     if (D.role.c) {
       const c = D.c, g = D.gc;
-      h += row('商談', c.m, g && g.m, '<small style="color:#888;font-weight:400">（両面 ' + c.ry + '・片面 ' + c.ka + '）</small>') + row('成約', c.won, g && g.won) +
+      h += row('商談', c.m, g && g.m, '<span class="mute">（両面 ' + c.ry + '・片面 ' + c.ka + '）</span>') + row('成約', c.won, g && g.won) +
+        rateRow('成約率', c.won, c.m, pr.win) +
         (c.sales ? '<div class="row"><span>売上</span><b>' + Math.round(c.sales / 10000).toLocaleString() + '万円</b></div>' : '');
     }
     $('nums').innerHTML = h;
-    $('cGoalCard').classList.toggle('hide', !D.role.c);
-    $('gm').value = D.gc ? D.gc.m : ''; $('gw').value = D.gc ? D.gc.won : '';
+    // Check
     $('triedBox').classList.toggle('hide', !D.prevAct);
-    $('prevAct').textContent = D.prevAct ? D.prevDay + 'に決めたAct：' + D.prevAct : '';
+    $('prevAct').textContent = D.prevAct ? D.prevDay + 'に決めたAct：' + D.prevAct + (D.prevMetric ? '\n確かめる数字：' + D.prevMetric : '') : '';
     const r = D.report;
     $('sentBox').classList.toggle('hide', !r);
     if (r) $('sentBox').textContent = '✅ 今日の日報は送信済み（' + r.at + '）。直して送ると「修正」で流れます';
-    $('why').value = r ? r.why : (store('dDraft:' + D.name + ':why') || '');
-    $('tried').value = r ? r.tried : (store('dDraft:' + D.name + ':tried') || '');
-    $('act').value = r ? r.act : (store('dDraft:' + D.name + ':act') || '');
+    FIELDS.forEach(id => { $(id).value = r ? r[id] || '' : (store('dDraft:' + D.name + ':' + id) || ''); });
+    setVerdict(r ? (VL[(r.verdict || '').charAt(0)] || '') : (store('dDraft:' + D.name + ':verdict') || ''));
+    // 明日の目標
+    fillNextDay();
+    $('nextT').classList.toggle('hide', !D.role.t);
+    $('nextC').classList.toggle('hide', !D.role.c);
+    const nd = curNext();
+    $('nextA').value = nd && nd.t ? nd.t.a : (store('dDraft:' + D.name + ':nextA') || (D.gt ? D.gt.a : ''));
+    $('nextWon').value = nd && nd.c ? nd.c.won : (store('dDraft:' + D.name + ':nextWon') || (D.gc ? D.gc.won : ''));
+    renderNeed();
     $('send').textContent = r ? '直して送る（「修正」で流れます）' : '日報を送る（LINE WORKSに流れます）';
   }
+  // 次の稼働日：送り直しは前に選んだ日、書きかけは覚えた日、なければ明日
+  function fillNextDay() {
+    const sel = $('nextDay'), r = D.report, saved = store('dDraft:' + D.name + ':nextDay');
+    sel.innerHTML = '';
+    D.nextDays.forEach((x, i) => sel.add(new Option((i === 0 ? '明日 ' : '') + x.label, x.key)));
+    const fromReport = r && r.next ? (D.nextDays.find(x => r.next.indexOf(x.label) === 0) || {}).key : '';
+    sel.value = fromReport || (D.nextDays.some(x => x.key === saved) ? saved : D.nextDays[0].key);
+  }
+  const curNext = () => D && D.nextDays ? D.nextDays.find(x => x.key === $('nextDay').value) : null;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   function load(name) {
     $('msg').textContent = '';
-    document.body.classList.add('busy');
     google.script.run.withSuccessHandler(r => {
-      document.body.classList.remove('busy');
       D = r;
       const sel = $('name'), cur = sel.value;
       if (sel.dataset.filled !== '1') {
@@ -318,41 +454,56 @@
       }
       sel.value = r.name || cur || '';
       render();
-    }).withFailureHandler(e => { document.body.classList.remove('busy'); $('msg').textContent = 'エラー：' + e.message; }).dailyData(name || '');
+    }).withFailureHandler(e => { $('msg').textContent = 'エラー：' + e.message; }).dailyData(name || '', '', BR);
   }
 
-  $('name').onchange = () => { store('dName', $('name').value); load($('name').value); };
+  $('name').onchange = () => { store('dName' + BR, $('name').value); load($('name').value); };
   // 書きかけはスマホに残す（送る前に閉じても消えない）
-  ['why', 'tried', 'act'].forEach(id => $(id).addEventListener('input', () => { if (D && D.name) store('dDraft:' + D.name + ':' + id, $(id).value); }));
+  FIELDS.concat(['nextA', 'nextWon']).forEach(id => $(id).addEventListener('input', () => { if (D && D.name) store('dDraft:' + D.name + ':' + id, $(id).value); }));
+  ['nextA', 'nextWon'].forEach(id => $(id).addEventListener('input', renderNeed));
+  $('nextDay').onchange = () => {
+    if (!D || !D.name) return;
+    store('dDraft:' + D.name + ':nextDay', $('nextDay').value);
+    const nd = curNext(); // その日の目標がもう入っていれば出す
+    if (nd && nd.t) $('nextA').value = nd.t.a;
+    if (nd && nd.c) $('nextWon').value = nd.c.won;
+    renderNeed();
+  };
+  document.querySelectorAll('#vb button').forEach(b => b.onclick = () => setVerdict(b.dataset.v));
 
   $('gSave').onclick = () => {
     if (!D || !D.name) return;
     $('gSave').disabled = true;
     google.script.run.withSuccessHandler(g => { $('gSave').disabled = false; D.gc = g; render(); $('msg').textContent = '今日の目標を保存しました'; $('msg').style.color = '#27ae60'; })
       .withFailureHandler(e => { $('gSave').disabled = false; alert(e.message); })
-      .setCloserGoal(D.name, { m: $('gm').value, won: $('gw').value });
+      .setCloserGoal(D.name, { m: $('gm').value, won: $('gw').value }, BR);
   };
 
   $('send').onclick = () => {
     if (busy || !D || !D.name) return;
-    const f = { why: $('why').value.trim(), tried: $('tried').value.trim(), act: $('act').value.trim() };
-    if (!f.why) { alert('Check（なぜそうなった？）を書いてください'); return; }
-    if (!f.act) { alert('Act（明日変えること）を1つ書いてください'); return; }
+    const f = { verdict: verdict, nextDay: $('nextDay').value, nextA: $('nextA').value, nextWon: $('nextWon').value };
+    FIELDS.forEach(id => f[id] = $(id).value.trim());
+    if (D.prevAct && !verdict) { alert('前回のActを試した結果（◯△✕ー）を選んでください'); return; }
+    if (!f.why) { alert('いちばんの課題と原因を書いてください'); return; }
+    if (!f.act) { alert('Act（次の稼働で変えること）を1つ書いてください'); return; }
+    if (!f.metric) { alert('どの数字で確かめるかを書いてください'); return; }
+    if (D.role.t && f.nextA === '') { alert('次の稼働日のアポの目標を入れてください'); return; }
+    if (D.role.c && f.nextWon === '') { alert('次の稼働日の成約の目標を入れてください'); return; }
     if (!confirm((D.report ? '直した日報' : '日報') + 'を LINE WORKS のグループに送ります。よろしいですか？')) return;
     busy = true; $('send').disabled = true; $('msg').style.color = '#555'; $('msg').textContent = '送信中…';
     google.script.run.withSuccessHandler(r => {
       busy = false; $('send').disabled = false;
-      ['why', 'tried', 'act'].forEach(id => { try { localStorage.removeItem('dDraft:' + D.name + ':' + id); } catch (e) {} });
+      FIELDS.concat(['verdict', 'nextA', 'nextWon', 'nextDay']).forEach(id => { try { localStorage.removeItem('dDraft:' + D.name + ':' + id); } catch (e) {} });
       $('msg').style.color = r.warn ? '#d35400' : '#27ae60';
       $('msg').textContent = r.warn || ('送りました（' + r.at + '）' + (r.edited ? '。修正としてグループに流れました' : '。おつかれさまでした！'));
       load(D.name);
     }).withFailureHandler(e => {
       busy = false; $('send').disabled = false;
       $('msg').style.color = '#d35400'; $('msg').textContent = 'エラー：' + e.message + '\n（書いた内容はこの画面に残っています。もう一度押してください）';
-    }).submitDaily(D.name, f);
+    }).submitDaily(D.name, f, BR);
   };
 
-  load(store('dName') || '');
+  load(store('dName' + BR) || '');
 </script>
 </body>
 </html>
