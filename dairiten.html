@@ -253,6 +253,8 @@
     body.lf-side .lf-bar { margin: 0 -32px 20px; padding-left: 32px; padding-right: 32px; }
     body.lf-side .lf-back { display: none; }
     body.lf-side > .hero { margin-left: -32px !important; margin-right: -32px !important; padding-left: 40px !important; }
+    /* 全面に重なる画面（入力・一覧・選ぶ画面・読み込み中など）は左メニューの右から（2026-12-02：左が隠れていた） */
+    body.lf-side .sheet, body.lf-side #sale, body.lf-side #list, body.lf-side #pick, body.lf-side #overlay, body.lf-side #goalBox, body.lf-side #phView { left: 232px !important; }
     #lfSide { display: flex; position: fixed; left: 0; top: 0; bottom: 0; width: 232px; z-index: 40; flex-direction: column; gap: 22px;
               padding: 26px 14px; box-sizing: border-box; overflow-y: auto; background: #111824; color: #eef2f8; }
     #lfSide .lg { display: block; padding: 0 10px; text-decoration: none; color: #eef2f8; }
@@ -291,7 +293,7 @@
     var MAP = 'map.html';
     var PAGES = [['yotei', '商談予定', 'SCHEDULE'], ['tataki', '叩きカウンター', 'COUNTER'],
                  ['saiji', '催事', 'REPORT'], ['sales', '売上', 'SALES'],
-                 ['kpi', 'KPI・ランキング', 'KPI'], ['settings', '設定', 'SETTINGS'], ['map', '営業マップ', 'MAP']];
+                 ['kpi', 'KPI・ランキング', 'KPI'], ['settings', '設定', 'SETTINGS'], ['map', '営業マップ', 'MAP'], ['sim', 'エネオス料金シュミレーション', 'SIMULATE'], ['simk', 'コーナン料金シュミレーション', 'SIMULATE']];
     var href = function (k) { return k === 'map' ? (gh ? 'map.html' : MAP) : gh ? (k === 'menu' ? 'index.html' : k + '.html') : base + (k === 'menu' ? '' : '?page=' + k); };
     var title = (document.querySelector('.lf-t b') || {}).textContent || '';
     var file = location.pathname.split('/').pop();
@@ -305,6 +307,44 @@
     document.body.appendChild(side);
     document.body.classList.add('lf-side');
   });
+</script>
+<script>
+  // フルネーム表示（2026-11-30）：画面に出る短い名前（「日高」）を「日高 陸人」に置きかえる。表示だけで、選んだ値・記録は短い名前のまま
+  // 対応表は「LINE WORKS」シートの D 列（サーバーの lfNames）。この端末にも覚えておき、開いた直後から置きかえる
+  (function () {
+    var BR = window.LF_BR || '', KEY = 'lfNames' + BR, map = {}; // BR：日報の九州支社（'ky'）は九州の表
+    try { map = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+    var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, INPUT: 1 };
+    function fix(root) {
+      if (!root || !Object.keys(map).length) return;
+      var w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null), n, list = [];
+      while ((n = w.nextNode())) list.push(n);
+      list.forEach(function (t) {
+        var s = t.nodeValue, k = s.trim(), p = t.parentNode;
+        if (!k || !map[k] || !p || SKIP[p.nodeName] || (p.closest && p.closest('[contenteditable]'))) return;
+        if (p.nodeName === 'OPTION' && !p.hasAttribute('value')) p.setAttribute('value', k); // 値は短い名前のまま
+        t.nodeValue = s.replace(k, map[k]);
+      });
+    }
+    var busy = false;
+    function run() { if (busy) return; busy = true; try { fix(document.body); } finally { busy = false; } }
+    document.addEventListener('DOMContentLoaded', function () {
+      run();
+      new MutationObserver(function (ms) {
+        if (busy) return;
+        busy = true;
+        try { ms.forEach(function (x) { if (x.type === 'characterData') fix(x.target.parentNode); else x.addedNodes.forEach(function (a) { fix(a.nodeType === 3 ? a.parentNode : a); }); }); }
+        finally { busy = false; }
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+      try {
+        google.script.run.withSuccessHandler(function (r) {
+          map = r || {};
+          try { localStorage.setItem(KEY, JSON.stringify(map)); } catch (e) {}
+          run();
+        }).withFailureHandler(function () {}).lfNames(BR);
+      } catch (e) {}
+    });
+  })();
 </script>
 <link rel="stylesheet" href="app.css">
 </head>
