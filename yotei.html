@@ -110,6 +110,8 @@
   /* 予定の写真（備考の下）。小さく並べ、押すと大きく */
   .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
   .ph { position: relative; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: #e3e8f0; border: 0; padding: 0; }
+  .au { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; } .au audio { flex: 1; min-width: 0; height: 40px; }
+  .au .x, .auAdd { border-radius: 10px; border: 1px solid #ccc; background: #fff; padding: 8px 12px; font-size: 14px; font-weight: 600; }
   .ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .ph .x { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 13px; }
   .phAdd { aspect-ratio: 1; border-radius: 10px; border: 2px dashed #2a56a8; background: none; color: #2a56a8; font-size: 13px; font-weight: 700; }
@@ -405,6 +407,8 @@
     <label>備考</label><textarea id="fMemo" rows="3"></textarea>
     <label>写真（5枚まで）</label><div class="photos" id="fPhotos"></div>
     <input type="file" id="fPhotoIn" accept="image/*" multiple class="hide">
+    <label>音声（ログ・3件まで・1件30MBまで）</label><div id="fAudios"></div>
+    <input type="file" id="fAudioIn" accept="audio/*,.m4a,.mp3,.wav,.aac" class="hide">
     <div class="note"><span class="req">*</span> は新しく入れるときに必須</div>
     <div class="actions"><button class="cancel" id="cancelForm">やめる</button><button class="ok" id="saveForm">保存</button></div>
     <button class="del hide" id="delForm">この予定を消す</button>
@@ -479,18 +483,20 @@
   function cap(s) { const c = capsOf(s); return c.osaka + c.tokyo; }
   const grp = a => a.area === '東京' ? 'tokyo' : 'osaka';
   function slotStat(s, t) {
-    const list = inSlot(s, t), c = capsOf(s), out = { over: new Set() };
+    const list = liveSlot(s, t), c = capsOf(s), out = { over: new Set() };
     ['osaka', 'tokyo'].forEach(g => { const l = list.filter(a => grp(a) === g); out[g] = l.length; l.slice(c[g]).forEach(a => out.over.add(a.id)); });
     out.c = c; out.n = list.length;
     return out;
   }
   const isOver = a => a.kind !== 'shoho' && slotStat(a.date, a.time).over.has(a.id);
   function inSlot(s, t) { return data.appts.filter(a => a.date === s && a.time === t); }
+  // 前確NGは枠に数えない（表には赤で残す。2026-12-02）
+  function liveSlot(s, t) { return inSlot(s, t).filter(a => !/^NG/.test(a.precheckDone || '')); }
   const mins = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
   // 初訪の時間 t の前後3時間（ちょうども含む）に満枠の商談があれば、その時間（Code.gs の yShohoBlock_ と同じ）
   function blockedBy(s, t) {
     const c = cap(s);
-    return dayOf(s).times.find(x => { const n = inSlot(s, x).length; return Math.abs(mins(x) - mins(t)) <= cfg.shohoGap && n > 0 && n >= c; }) || '';
+    return dayOf(s).times.find(x => { const n = liveSlot(s, x).length; return Math.abs(mins(x) - mins(t)) <= cfg.shohoGap && n > 0 && n >= c; }) || '';
   }
   const hm = m => pad(Math.floor(m / 60)) + ':' + pad(m % 60);
   const startOf = a => a.start || a.time;
@@ -570,7 +576,7 @@
         if (!dayOf(s).times.includes(t)) { cell.className = 'none'; tr.appendChild(cell); return; }
         const st = slotStat(s, t), left = Math.max(0, st.c.osaka - st.osaka) + Math.max(0, st.c.tokyo - st.tokyo);
         cell.className = 's ' + (st.over.size ? 'over' : left === 0 ? 'full' : left === 1 ? 'last' : 'free');
-        const ok = inSlot(s, t).filter(a => rankOf(a) === 'ok').length;
+        const ok = liveSlot(s, t).filter(a => rankOf(a) === 'ok').length;
         cell.innerHTML = '<span class="cl">大 ' + Math.min(st.osaka, st.c.osaka) + '/' + st.c.osaka + '</span><span class="cl">東 ' + Math.min(st.tokyo, st.c.tokyo) + '/' + st.c.tokyo + '</span>' +
           (st.over.size ? '<span class="ov">溢れ' + st.over.size + '</span>' : '') + (ok ? '<span class="rkn">★有効' + ok + '</span>' : '');
         cell.onclick = () => openSlot(s, t);
@@ -717,7 +723,7 @@
       box.appendChild(b);
     }
   }
-  function freeTime(s) { return dayOf(s).times.find(t => inSlot(s, t).length < cap(s)) || dayOf(s).times[0]; } // 溢れでも入れられる
+  function freeTime(s) { return dayOf(s).times.find(t => liveSlot(s, t).length < cap(s)) || dayOf(s).times[0]; } // 溢れでも入れられる
 
   // ===== 枠の中身 =====
   function openSlot(s, t, k) { current = { date: s, time: t, kind: k || '' }; renderSlot(); $('slot').classList.add('open'); }
@@ -779,7 +785,7 @@
       o.disabled = !!b && !(editing && editing.date === s && editing.time === t);
       $('fTime').add(o);
     });
-    else dayOf(s).times.forEach(t => { const l = inSlot(s, t).filter(a => !editing || a.id !== editing.id), c = capsOf(s);
+    else dayOf(s).times.forEach(t => { const l = liveSlot(s, t).filter(a => !editing || a.id !== editing.id), c = capsOf(s);
       $('fTime').add(new Option(t + '（大 ' + l.filter(a => grp(a) === 'osaka').length + '/' + c.osaka + '・東 ' + l.filter(a => grp(a) === 'tokyo').length + '/' + c.tokyo + '）', t)); });
     if (keep) $('fTime').value = keep;
     const off = dayOf(s).off, cl = $('fCl').value;
@@ -871,7 +877,7 @@
     checks('fProduct', cfg.options.products, a && a.product);
     setAp('fAp', 'fApOther', a ? a.ap : '');
     renderDetail(a);
-    renderPhotos();
+    renderPhotos(); renderAudios();
     document.querySelectorAll('#form .nr').forEach(x => x.classList.toggle('hide', !!a));
     $('delForm').classList.toggle('hide', !a);
     $('form').classList.add('open');
@@ -923,8 +929,59 @@
   function afterPhoto() {
     const id = editing && editing.id;
     editing = data.appts.concat(data.shoho || []).find(x => x.id === id) || editing;
-    renderPhotos();
+    renderPhotos(); renderAudios();
   }
+  // ===== 予定の音声（ログ。録音したファイルを上げる。2026-12-02） =====
+  const AUDIO_MAX = 3, AUDIO_BYTES = 30e6, audioCache = {};
+  function renderAudios() {
+    const box = $('fAudios'), a = editing;
+    box.innerHTML = '';
+    if (!a) { box.innerHTML = '<div class="note">保存したあと、もう一度開くと音声を付けられます</div>'; return; }
+    (a.audios || []).forEach((fid, i) => {
+      const r = document.createElement('div');
+      r.className = 'au';
+      r.innerHTML = '<button type="button" class="auAdd">▶ 音声' + (i + 1) + 'を聞く</button><button type="button" class="x" aria-label="この音声を消す">✕</button>';
+      const play = r.querySelector('.auAdd');
+      const put = url => { const au = document.createElement('audio'); au.controls = true; au.src = url; play.replaceWith(au); au.play().catch(() => {}); };
+      play.onclick = () => {
+        if (audioCache[fid]) return put(audioCache[fid]);
+        play.textContent = '読み込み中…'; play.disabled = true;
+        google.script.run.withSuccessHandler(url => {
+          const b = atob(url.split(',')[1]), u8 = new Uint8Array(b.length);
+          for (let k = 0; k < b.length; k++) u8[k] = b.charCodeAt(k);
+          audioCache[fid] = URL.createObjectURL(new Blob([u8], { type: url.slice(5, url.indexOf(';')) }));
+          put(audioCache[fid]);
+        }).withFailureHandler(e => { play.textContent = '読めません：' + e.message; }).yAudio(a.id, fid);
+      };
+      r.querySelector('.x').onclick = () => {
+        if (!confirm('この音声を消しますか？')) return;
+        call('yAudioDelete', [a.id, fid], '消しています…', afterPhoto);
+      };
+      box.appendChild(r);
+    });
+    if ((a.audios || []).length < AUDIO_MAX) {
+      const add = document.createElement('button');
+      add.className = 'auAdd'; add.type = 'button'; add.textContent = '＋ 音声を付ける';
+      add.onclick = () => $('fAudioIn').click();
+      box.appendChild(add);
+    }
+  }
+  $('fAudioIn').onchange = e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f || !editing) return;
+    if (f.size > AUDIO_BYTES) { alert('音声が大きすぎます（30MBまで）。短く分けて録音してください'); return; }
+    const rd = new FileReader();
+    rd.onload = () => {
+      setBusy(true, '音声を保存中…（電波が弱いと数分かかります）');
+      google.script.run
+        .withSuccessHandler(r => { setBusy(false); data = r; render(); afterPhoto(); $('msg').textContent = '音声を付けました'; })
+        .withFailureHandler(err => { setBusy(false); alert(err.message); })
+        .yAudioAdd(editing.id, rd.result, f.name, ...range());
+    };
+    rd.onerror = () => alert('この音声は読み込めません');
+    rd.readAsDataURL(f);
+  };
   // 写真は長い辺 1600px・JPEG にしてから送る（電波が弱くても送れるように）
   function shrink(file) {
     return new Promise((ok, ng) => {
