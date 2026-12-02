@@ -411,6 +411,7 @@
     <input type="file" id="fAudioIn" accept="audio/*,.m4a,.mp3,.wav,.aac" class="hide">
     <div class="note"><span class="req">*</span> は新しく入れるときに必須</div>
     <div class="actions"><button class="cancel" id="cancelForm">やめる</button><button class="ok" id="saveForm">保存</button></div>
+    <button class="del hide" id="moveForm" style="color:#2a56a8;border-color:#2a56a8">商談予定に移す（商談日が決まったら）</button>
     <button class="del hide" id="delForm">この予定を消す</button>
   </div>
 
@@ -468,6 +469,7 @@
   const label = s => { const d = parse(s); return (d.getMonth() + 1) + '/' + d.getDate() + '(' + WD[d.getDay()] + ')'; };
   const wdClass = s => ({ 0: 'sun', 6: 'sat' })[parse(s).getDay()] || '';
 
+  let moveFrom = ''; // 初訪から商談予定に移すときの、元の初訪の ID
   let cfg = null, data = { days: {}, appts: [], shoho: [] }, view = 'grid', kind = '', formKind = '', start = '', listDay = '', month = '', editing = null, current = null;
 
   // 月カレンダーは、月初の週の日曜〜月末の週の土曜
@@ -660,7 +662,7 @@
     d.querySelector('b').insertAdjacentHTML('beforeend', '<span class="rkb ' + rk + '">' + (rk === 'ok' ? 'アポ有効' : '無効') + '</span>');
     if (a.kind !== 'shoho') d.querySelector('b').insertAdjacentHTML('beforeend', (a.area ? '<span class="arb ' + grp(a) + '">' + esc(a.area) + '</span>' : '<span class="arb" style="background:#8a93a3">枠未設定</span>') + (isOver(a) ? '<span class="arb ov">溢れ</span>' : ''));
     const st = d.querySelector('.st');
-    st.textContent = a.kind === 'shoho' ? '催事 初訪' : a.result || '結果まだ';
+    st.textContent = a.kind === 'shoho' ? (/^商談へ/.test(a.result || '') ? a.result : '催事 初訪') : a.result || '結果まだ';
     if (a.kind === 'shoho') { st.classList.add('shoho'); d.querySelector('.rb').remove(); }
     else if (a.result) { st.style.background = COLORS[a.result]; st.style.color = '#fff'; }
     d.querySelector('.ad').textContent = a.address || '住所なし';
@@ -857,7 +859,7 @@
   }
 
   function openForm(a, date, time, k) {
-    editing = a;
+    editing = a; moveFrom = '';
     formKind = a ? a.kind : k || '';
     $('formTitle').textContent = formKind === 'shoho' ? (a ? '初訪を直す' : '催事 初訪を入れる') : a ? '予定を直す' : '予定を入れる';
     $('fDate').value = a ? a.date : date;
@@ -880,13 +882,14 @@
     renderPhotos(); renderAudios();
     document.querySelectorAll('#form .nr').forEach(x => x.classList.toggle('hide', !!a));
     $('delForm').classList.toggle('hide', !a);
+    $('moveForm').classList.toggle('hide', !(a && a.kind === 'shoho' && !/^商談へ/.test(a.result || '')));
     $('form').classList.add('open');
   }
 
   function saveForm() {
     const a = { id: editing ? editing.id : '', date: $('fDate').value, time: $('fTime').value, customer: $('fCustomer').value.trim(),
       address: $('fAddress').value.trim(), map: $('fMap').value.trim(), product: checked('fProduct'), ap: getAp('fAp', 'fApOther'),
-      cl: $('fCl').value, memo: $('fMemo').value.trim(), detail: getDetail(), kind: formKind, start: formKind === 'shoho' ? '' : $('fStart').value, area: formKind === 'shoho' ? '' : $('fArea').value };
+      cl: $('fCl').value, memo: $('fMemo').value.trim(), detail: getDetail(), kind: formKind, start: formKind === 'shoho' ? '' : $('fStart').value, area: formKind === 'shoho' ? '' : $('fArea').value, fromShoho: moveFrom };
     if (!a.date || !a.time || !a.customer) { alert('日付・時間・お客様名を入れてください'); return; }
     if (!editing) { // 必須は新しく入れるときだけ
       const missing = (a.area || formKind === 'shoho' ? [] : ['枠']).concat(a.address ? [] : ['住所'], a.map ? [] : ['マップURL'],
@@ -1013,6 +1016,23 @@
   };
   $('phView').onclick = () => $('phView').classList.remove('open');
 
+  // 初訪 → 商談予定：入っている中身はそのまま、商談の日付・時間・枠を選んで保存（足りない必須はここで入れる）。写真・音声も移る（2026-12-02）
+  function moveForm() {
+    const src = editing;
+    if (!src) return;
+    moveFrom = src.id; editing = null; formKind = '';
+    $('formTitle').textContent = '商談予定に移す（' + src.customer + '）';
+    $('fTimeL').textContent = '時間（枠）';
+    $('fStartBox').classList.remove('hide'); $('fAreaBox').classList.remove('hide');
+    $('fArea').value = '';
+    fillTimes(); fillStart('');
+    $('fPhotos').innerHTML = '<div class="note" style="grid-column:1/-1">写真（' + (src.photos || []).length + '枚）もそのまま移ります</div>';
+    $('fAudios').innerHTML = '<div class="note">音声（' + (src.audios || []).length + '件）もそのまま移ります</div>';
+    document.querySelectorAll('#form .nr').forEach(x => x.classList.remove('hide'));
+    $('moveForm').classList.add('hide'); $('delForm').classList.add('hide');
+    $('msg').textContent = '';
+    alert('商談の日付・時間・枠を選んで「保存」を押してください（初訪の予定は「商談へ」と出て残ります）');
+  }
   function delForm() {
     if (!confirm(editing.customer + ' の予定を消しますか？' + (editing.result ? '\n（入っている結果「' + editing.result + '」も消えます）' : ''))) return;
     call('yDelete', [editing.id], '消しています…', () => $('form').classList.remove('open'));
@@ -1131,6 +1151,7 @@
   $('cancelForm').onclick = () => $('form').classList.remove('open');
   $('saveForm').onclick = saveForm;
   $('delForm').onclick = delForm;
+  $('moveForm').onclick = moveForm;
   $('closeRes').onclick = () => $('res').classList.remove('open');
   $('clearRes').onclick = clearRes;
   $('cancelSale').onclick = () => $('sale').classList.remove('open');
