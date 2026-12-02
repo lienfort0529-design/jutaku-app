@@ -423,7 +423,8 @@
         queue = queue.filter(q => !ids.includes(q.id));
         if (r.unknown) $('msg').textContent = '名前が見つからない記録が' + r.unknown + '件ありました（管理者に連絡してください）';
         saveQueue();
-        loadToday();
+        // 送った答えに今日の数が入っていれば、それを使う（もう1回読みに行かない。2026-12-02）
+        if (r.today && r.todayName === $('name').value && !queue.some(q => q.name === r.todayName)) onToday(r.today); else loadToday();
         if (queue.length) flush();
       })
       .withFailureHandler(() => { sending = false; render(); })

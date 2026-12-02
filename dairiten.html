@@ -601,8 +601,8 @@
 
   function show(d) {
     on = d.on;
-    if (d.reset) { pins = []; tiles.clear(); ver = ''; drawPins(); loadArea(); } // 長く開いていなかったので読み込み直す
-    else if (d.changes) { applyChanges(d.changes); ver = d.ver; }
+    if (d.reset) { pins = []; tiles.clear(); ver = ''; drawPins(); savePins(); loadArea(); } // 長く開いていなかったので読み込み直す
+    else if (d.changes) { applyChanges(d.changes); ver = d.ver; savePins(); }
     peopleLayer.clearLayers();
     d.people.filter(p => p.name !== me).forEach(p => {
       const icon = L.divIcon({ className: '', iconSize: [0, 0], iconAnchor: [0, 34],
@@ -617,6 +617,25 @@
 
   // ===== 見ている地域のピンだけ読む（地域＝約10km四方。ピンが何万本になっても速さが変わらない） =====
   const tiles = new Set(); // 読み込んだ地域
+  // 読んだピンをスマホに覚えておき、次に開いたときはすぐ出す（変わった分は1分ごとの受け取りで直る。2026-12-02）
+  const PIN_KEY = AGENT ? 'mPinsAg' : 'mPins';
+  let pinSaveT = 0;
+  function savePins() {
+    clearTimeout(pinSaveT);
+    pinSaveT = setTimeout(() => {
+      try {
+        const v = JSON.stringify({ at: Date.now(), ver: ver, tiles: [...tiles], pins: pins });
+        if (v.length < 2500000) localStorage.setItem(PIN_KEY, v); else localStorage.removeItem(PIN_KEY);
+      } catch (e) { try { localStorage.removeItem(PIN_KEY); } catch (e2) {} }
+    }, 1500);
+  }
+  (function loadPins() {
+    try {
+      const c = JSON.parse(localStorage.getItem(PIN_KEY) || 'null');
+      if (!c || !c.ver || Date.now() - c.at > 5 * 86400000) return; // 5日より古いものは使わない
+      pins = c.pins || []; ver = c.ver; (c.tiles || []).forEach(k => tiles.add(k));
+    } catch (e) {}
+  })();
   const tileKey = (lat, lng) => 'P' + Math.floor(lat * 10) + '_' + Math.floor(lng * 10);
   let loadingArea = false;
   function loadArea() {
@@ -634,7 +653,7 @@
       pins = pins.filter(p => !ids.has(p.id)).concat(r.pins);
       if (!ver) ver = r.ver;
       loadingArea = false;
-      drawPins();
+      drawPins(); savePins();
       loadArea(); // まだ足りない地域があれば続けて
     }).catch(() => { loadingArea = false; });
   }
@@ -1068,6 +1087,7 @@
 
   layout();
   $('whoBtn').textContent = me || '名前';
+  if (pins.length) drawPins(); // 覚えていたピンをすぐ出す
   run('mConfig').then(c => {
     names = c.names; kyushu = c.kyushu || []; groups = c.groups || []; statuses = c.statuses; drawTags(); drawPins();
     if (AGENT && me && !names.includes(me)) { me = ''; $('whoBtn').textContent = '名前'; }
