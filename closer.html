@@ -320,6 +320,8 @@
     <h2>成約の入力</h2>
     <label>契約日</label><input type="date" id="date">
     <label>お客様名</label><input id="customer" placeholder="例：山田太郎様">
+    <label>フリガナ</label><input id="kana" placeholder="例：ヤマダタロウ">
+    <label>住所</label><input id="address" placeholder="例：大阪府豊中市○○町1-2-3">
     <label>契約場所</label><select id="place"></select>
     <div id="saijiBox"><label>催事のお客様（選ぶと名前とアポインターが入ります）</label><select id="saijiCust"></select></div>
     <label>チーム</label><select id="team"></select>
@@ -328,7 +330,8 @@
     <label>販売価格（円）</label><input id="price" type="number" inputmode="numeric" placeholder="例：2750000">
     <label>決済方法</label><select id="payment"></select>
     <label>販売商品（複数選べます）</label><div class="checks" id="product"></div>
-    <label>備考</label><input id="note">
+    <label>設置時のモード</label><input id="mode">
+    <label>コメント（備考）</label><input id="note">
     <div class="actions">
       <button class="cancel" id="cancelSale">やめる</button>
       <button class="ok" id="sendSale">成約を記録</button>
@@ -438,12 +441,13 @@
     if (!$('closer').value) { $('msg').textContent = '名前を選んでください'; return; }
     saleYotei = y ? y.id : '';
     $('date').value = todayStr();
-    ['customer', 'price', 'note', 'other'].forEach(id => $(id).value = '');
+    ['customer', 'kana', 'address', 'mode', 'price', 'note', 'other'].forEach(id => $(id).value = '');
     $('appointer').selectedIndex = 0; $('other').style.display = 'none';
     $('place').selectedIndex = 0; showSaiji();
     document.querySelectorAll('#product input').forEach(c => c.checked = false);
     if (y) {
       $('customer').value = y.customer;
+      $('address').value = y.address || '';
       const known = appointers.includes(y.ap);
       $('appointer').value = known ? y.ap : (y.ap ? OTHER : '');
       $('other').style.display = known || !y.ap ? 'none' : 'block';
@@ -458,8 +462,10 @@
     const appointer = $('appointer').value === OTHER ? $('other').value.trim() : $('appointer').value;
     const sale = { date: $('date').value, customer: $('customer').value.trim(), place: $('place').value, team: $('team').value,
                    saijiNo: $('place').value === '催事' ? $('saijiCust').value : '',
-                   appointer: appointer, price: $('price').value, payment: $('payment').value, product: products().join(', '), note: $('note').value.trim() };
+                   appointer: appointer, price: $('price').value, payment: $('payment').value, product: products().join(', '), note: $('note').value.trim(),
+                   kana: $('kana').value.trim(), address: $('address').value.trim(), mode: $('mode').value.trim() };
     if (!sale.date || !sale.customer || !sale.appointer || !(Number(sale.price) > 0) || !sale.product) { alert('契約日・お客様名・アポインター・販売価格・販売商品を入れてください'); return; }
+    if (!sale.kana || !sale.address || !sale.mode) { alert('フリガナ・住所・設置時のモードを入れてください'); return; }
     if (Number(sale.price) >= 10000000 && !confirm('販売価格が ' + Number(sale.price).toLocaleString() + '円 とかなり大きいですが、合っていますか？')) return;
     if (!confirm(sale.customer + '\n' + Number(sale.price).toLocaleString() + '円\nこの内容で記録しますか？')) return;
     if (record('成約', sale, saleYotei)) {
