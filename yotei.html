@@ -80,6 +80,7 @@
   .card summary { color: #2980b9; font-weight: 600; }
   .card dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 6px 0 0; }
   .card dt { color: #777; } .card dd { margin: 0; }
+  .card dd a.tel { color: var(--blue); font-weight: 700; text-decoration: underline; display: inline-block; padding: 4px 0; }
   table.mon { border-spacing: 2px; }
   .mon th { font-size: 12px; }
   .mon td { vertical-align: top; height: 76px; background: #fff; border: 1px solid #ddd; border-radius: 6px; padding: 2px 1px 2px 2px; font-size: 10px; overflow: hidden; }
@@ -691,7 +692,9 @@
     if (items.length) {
       const det = document.createElement('details'), dl = document.createElement('dl');
       det.innerHTML = '<summary>AP詳細</summary>';
-      items.forEach(f => { const t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = f.label.replace('↪︎ ', ''); v.textContent = a.detail[f.key]; dl.append(t, v); });
+      items.forEach(f => { const t = document.createElement('dt'), v = document.createElement('dd'); t.textContent = f.label.replace('↪︎ ', ''); const val = a.detail[f.key], num = String(val).replace(/[０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[^\d+]/g, '');
+        if (f.type === 'tel' && num.length >= 10) { const l = document.createElement('a'); l.href = 'tel:' + num; l.className = 'tel'; l.textContent = val; v.appendChild(l); } else v.textContent = val; // 押すと電話（2026-12-03）
+        dl.append(t, v); });
       det.appendChild(dl);
       d.querySelector('.memo').after(det);
     }
