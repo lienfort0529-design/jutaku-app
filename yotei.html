@@ -430,6 +430,8 @@
     <h2>成約の入力</h2>
     <label>契約日</label><input type="date" id="sDate">
     <label>お客様名</label><input id="sCustomer">
+    <label>フリガナ</label><input id="sKana" placeholder="例：ヤマダタロウ">
+    <label>住所</label><input id="sAddress">
     <label>契約場所</label><select id="sPlace"></select>
     <label>チーム</label><select id="sTeam"></select>
     <label>アポインター</label><select id="sAp"></select>
@@ -437,7 +439,8 @@
     <label>販売価格（円）</label><input id="sPrice" type="number" inputmode="numeric" placeholder="例：2750000">
     <label>決済方法</label><select id="sPayment"></select>
     <label>販売商品（複数選べます）</label><div class="checks" id="sProduct"></div>
-    <label>備考</label><input id="sNote">
+    <label>設置時のモード</label><input id="sMode">
+    <label>コメント（備考）</label><input id="sNote">
     <div class="actions"><button class="cancel" id="cancelSale">やめる</button><button class="ok" id="sendSale">成約を記録</button></div>
   </div>
 
@@ -1072,15 +1075,17 @@
   function openSale(a) {
     $('sDate').value = a.date; $('sCustomer').value = a.customer;
     $('sPlace').selectedIndex = 0; $('sTeam').selectedIndex = 0; $('sPayment').selectedIndex = 0;
-    $('sPrice').value = ''; $('sNote').value = '';
+    $('sPrice').value = ''; $('sNote').value = ''; $('sKana').value = ''; $('sMode').value = ''; $('sAddress').value = a.address || '';
     setAp('sAp', 'sApOther', a.ap);
     checks('sProduct', cfg.options.products, a.product);
     $('sale').classList.add('open');
   }
   function sendSale() {
     const sale = { date: $('sDate').value, customer: $('sCustomer').value.trim(), place: $('sPlace').value, team: $('sTeam').value,
-      appointer: getAp('sAp', 'sApOther'), price: $('sPrice').value, payment: $('sPayment').value, product: checked('sProduct'), note: $('sNote').value.trim() };
+      appointer: getAp('sAp', 'sApOther'), price: $('sPrice').value, payment: $('sPayment').value, product: checked('sProduct'), note: $('sNote').value.trim(),
+      kana: $('sKana').value.trim(), address: $('sAddress').value.trim(), mode: $('sMode').value.trim() };
     if (!sale.date || !sale.customer || !sale.appointer || !(Number(sale.price) > 0) || !sale.product) { alert('契約日・お客様名・アポインター・販売価格・販売商品を入れてください'); return; }
+    if (!sale.kana || !sale.address || !sale.mode) { alert('フリガナ・住所・設置時のモードを入れてください'); return; }
     if (Number(sale.price) >= 10000000 && !confirm('販売価格が ' + Number(sale.price).toLocaleString() + '円 とかなり大きいですが、合っていますか？')) return;
     if (!confirm(sale.customer + '\n' + Number(sale.price).toLocaleString() + '円\nこの内容で記録しますか？')) return;
     setResult('成約', sale);
