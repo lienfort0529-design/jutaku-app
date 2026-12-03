@@ -301,6 +301,8 @@
     <label>クローザー</label><select id="nCloser"></select>
     <label>契約日</label><input type="date" id="nDate">
     <label>お客様名</label><input id="nCustomer" placeholder="例：山田太郎様">
+    <label>フリガナ</label><input id="nKana" placeholder="例：ヤマダタロウ">
+    <label>住所</label><input id="nAddress" placeholder="例：大阪府豊中市○○町1-2-3">
     <label>契約場所</label><select id="nPlace"></select>
     <div id="nSaijiBox" class="hide"><label>催事のお客様（選ぶと名前とアポインターが入ります）</label><select id="nSaiji"></select></div>
     <label>チーム</label><select id="nTeam"></select>
@@ -308,7 +310,8 @@
     <label>販売価格（円）</label><input id="nPrice" type="number" inputmode="numeric" placeholder="例：2750000">
     <label>決済方法</label><select id="nPay"></select>
     <label>販売商品（複数選べます）</label><div class="opts" id="nProd"></div>
-    <label>備考</label><input id="nNote">
+    <label>設置時のモード</label><input id="nMode">
+    <label>コメント（備考）</label><input id="nNote">
     <div class="acts"><button class="cancel" id="nCancel">やめる</button><button class="ok" id="nSend">成約を記録</button></div>
   </div></div>
   <div id="overlay"><div class="spinner"></div>読み込み中…</div>
@@ -401,7 +404,7 @@
       opt($('nAp'), c.appointers.filter(Boolean).concat([OTHER]), '選んでください');
       $('nProd').innerHTML = c.options.products.map(v => '<button type="button">' + esc(v) + '</button>').join('');
       $('nProd').querySelectorAll('button').forEach(b => b.onclick = () => b.classList.toggle('on'));
-      $('nDate').value = D.today; ['nCustomer', 'nPrice', 'nNote', 'nApOther'].forEach(id => $(id).value = '');
+      $('nDate').value = D.today; ['nCustomer', 'nKana', 'nAddress', 'nMode', 'nPrice', 'nNote', 'nApOther'].forEach(id => $(id).value = '');
       $('nApOther').classList.add('hide'); showSaiji();
       $('new').classList.add('open');
     };
@@ -426,9 +429,11 @@
     const closer = $('nCloser').value, ap = $('nAp').value === OTHER ? $('nApOther').value.trim() : $('nAp').value;
     const sale = { date: $('nDate').value, customer: $('nCustomer').value.trim(), place: $('nPlace').value, team: $('nTeam').value,
       saijiNo: $('nPlace').value === '催事' ? $('nSaiji').value : '', appointer: ap, price: $('nPrice').value, payment: $('nPay').value,
-      product: [...$('nProd').querySelectorAll('button.on')].map(b => b.textContent).join(', '), note: $('nNote').value.trim() };
+      product: [...$('nProd').querySelectorAll('button.on')].map(b => b.textContent).join(', '), note: $('nNote').value.trim(),
+      kana: $('nKana').value.trim(), address: $('nAddress').value.trim(), mode: $('nMode').value.trim() };
     if (!closer) { alert('クローザーを選んでください'); return; }
     if (!sale.date || !sale.customer || !sale.appointer || !(Number(sale.price) > 0) || !sale.product) { alert('契約日・お客様名・アポインター・販売価格・販売商品を入れてください'); return; }
+    if (!sale.kana || !sale.address || !sale.mode) { alert('フリガナ・住所・設置時のモードを入れてください'); return; }
     if (Number(sale.price) >= 10000000 && !confirm('販売価格が ' + Number(sale.price).toLocaleString() + '円 とかなり大きいですが、合っていますか？')) return;
     if (!confirm(sale.customer + '\n' + Number(sale.price).toLocaleString() + '円（CL ' + closer + '）\nこの内容で記録しますか？')) return;
     store('salesCloser', closer);
