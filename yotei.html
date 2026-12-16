@@ -291,6 +291,7 @@
     }
     // 地図の画面は全面を地図に使うので左メニューを出さない
     if (document.getElementById('map')) return;
+    if (/[?&]agent=1/.test(location.search)) return; // 代理店の画面の中の商談予定（2026-12-16）
     var gh = /github\.io$/.test(location.hostname);
     var a0 = document.querySelector('a.lf-back, a[href*="?page="]');
     var base = a0 ? a0.href.split('?')[0] : '';
@@ -475,6 +476,8 @@
   const wdClass = s => ({ 0: 'sun', 6: 'sat' })[parse(s).getDay()] || '';
 
   let moveFrom = ''; // 初訪から商談予定に移すときの、元の初訪の ID
+  // 代理店（dairiten.html の中・2026-12-16）：cfg.agent = { company, names }。直せるのは自社の人がアポインターの商談予定だけ
+  const mine = a => !cfg.agent || (a.kind !== 'shoho' && String(a.ap || '').indexOf(cfg.agent.company + ' ') === 0);
   let cfg = null, data = { days: {}, appts: [], shoho: [] }, view = 'grid', kind = '', formKind = '', start = '', listDay = '', month = '', editing = null, current = null;
 
   // 月カレンダーは、月初の週の日曜〜月末の週の土曜
@@ -576,7 +579,7 @@
       td.className = 'd ' + wdClass(s) + (s === cfg.today ? ' today' : '');
       const cs = capsOf(s);
       td.innerHTML = label(s) + '<small>枠 ' + cs.osaka + '・' + cs.tokyo + '</small>';
-      td.onclick = () => openDay(s);
+      if (!cfg.agent) td.onclick = () => openDay(s);
       tr.appendChild(td);
       times.forEach(t => {
         const cell = document.createElement('td');
@@ -702,6 +705,7 @@
     if (u) m.href = u; else { m.removeAttribute('target'); m.style.opacity = .4; m.onclick = e => { e.preventDefault(); alert('住所かマップURLを入れてください'); }; }
     if (a.kind !== 'shoho') d.querySelector('.rb').onclick = () => openRes(a);
     d.querySelector('.eb').onclick = () => openForm(a);
+    if (!mine(a)) d.querySelectorAll('.rb, .eb, .pc button').forEach(x => x.remove());
     return d;
   }
 
@@ -726,7 +730,7 @@
     box.insertAdjacentHTML('beforeend', '<div class="subh">催事 初訪（' + sh.length + '/' + cfg.shohoMax + '件）</div>');
     if (b) box.insertAdjacentHTML('beforeend', '<div class="note" style="margin:0 0 8px">× ' + b + ' は商談が満枠なので入れられません</div>');
     sh.forEach(a => box.appendChild(card(a)));
-    if (free.length && sh.length < cfg.shohoMax) {
+    if (!cfg.agent && free.length && sh.length < cfg.shohoMax) {
       const b = document.createElement('button');
       b.className = 'add'; b.style.borderColor = b.style.color = '#8e44ad'; b.textContent = '＋ この日に初訪を入れる';
       b.onclick = () => openForm(null, listDay, free[0], 'shoho');
@@ -759,7 +763,7 @@
     if (b) box.insertAdjacentHTML('beforeend', '<div class="note" style="margin:0 0 8px">× ' + b + ' は商談が満枠なので入れられません</div>');
     list.forEach(a => box.appendChild(card(a)));
     if (list.length >= cfg.shohoMax) { box.insertAdjacentHTML('beforeend', '<p style="text-align:center;color:#888">この日の初訪は埋まっています</p>'); return; }
-    if (!free.length) return;
+    if (!free.length || cfg.agent) return;
     const time = free[0];
     const add = document.createElement('button');
     add.className = 'add'; add.style.borderColor = add.style.color = '#8e44ad'; add.textContent = '＋ 初訪を入れる';
@@ -1131,14 +1135,18 @@
     cfg = c;
     start = listDay = cfg.today;
     month = cfg.today.slice(0, 8) + '01';
-    [['fAp', cfg.appointers], ['sAp', cfg.appointers]].forEach(([id, l]) => { $(id).add(new Option('選択', '')); l.concat([OTHER]).forEach(v => $(id).add(new Option(v, v))); });
+    [['fAp', cfg.appointers], ['sAp', cfg.appointers]].forEach(([id, l]) => { $(id).add(new Option('選択', '')); l.concat(cfg.agent ? [] : [OTHER]).forEach(v => $(id).add(new Option(v, v))); });
+    if (cfg.agent) { // 代理店：初訪・休み・時間帯は出さない。メニューへ戻らない
+      kind = ''; $('kShoho').classList.add('hide'); const bk = document.querySelector('.lf-back'); if (bk) bk.remove();
+      $('gridView').querySelector(':scope > .note').textContent = 'マスを押すと予定の確認・追加。直せるのは自社の予定だけです';
+    }
     cfg.options.places.forEach(v => $('sPlace').add(new Option(v, v)));
     cfg.options.teams.forEach(v => $('sTeam').add(new Option(v, v)));
     cfg.options.payments.forEach(v => $('sPayment').add(new Option(v, v)));
     let v = 'grid';
-    try { v = localStorage.getItem('yoteiView') || 'grid'; kind = localStorage.getItem('yoteiKind') || ''; } catch (e) {}
+    try { v = localStorage.getItem('yoteiView') || 'grid'; kind = cfg.agent ? '' : localStorage.getItem('yoteiKind') || ''; } catch (e) {}
     show(v);
-  }).withFailureHandler(e => { setBusy(false); $('msg').textContent = 'エラー: ' + e.message; }).yConfig();
+  }).withFailureHandler(e => { setBusy(false); $('msg').textContent = 'エラー: ' + e.message; }).yConfig(...(/[?&]agent=1/.test(location.search) ? [1] : [])); // 代理店はスマホに覚える場所を分ける
 
   $('tabMonth').onclick = () => show('month');
   $('tabGrid').onclick = () => show('grid');
