@@ -438,6 +438,8 @@
     <label>フリガナ</label><input id="sKana" placeholder="例：ヤマダタロウ">
     <label>住所</label><input id="sAddress">
     <label>契約場所</label><select id="sPlace"></select>
+    <div id="sSaijiBox" class="hide"><label>キャッチャー（CC）</label><input id="sCc" list="sCcNames" placeholder="名前">
+      <label>アンケート係（QP）</label><input id="sQp" list="sCcNames" placeholder="名前"><datalist id="sCcNames"></datalist></div>
     <label>チーム</label><select id="sTeam"></select>
     <label>アポインター</label><select id="sAp"></select>
     <input id="sApOther" class="hide" style="margin-top:6px" placeholder="アポインターの名前">
@@ -1095,16 +1097,27 @@
     $('sDate').value = a.date; $('sCustomer').value = a.customer;
     $('sPlace').selectedIndex = 0; $('sTeam').selectedIndex = 0; $('sPayment').selectedIndex = 0;
     $('sPrice').value = ''; $('sNote').value = ''; $('sKana').value = ''; $('sMode').value = ''; $('sAddress').value = a.address || '';
+    $('sCc').value = ''; $('sQp').value = '';
+    if (a.area === '催事' && [...$('sPlace').options].some(o => o.value === '催事')) $('sPlace').value = '催事'; // 催事の枠の予定は契約場所も催事に
+    sSaiji();
     setAp('sAp', 'sApOther', a.ap);
     checks('sProduct', cfg.options.products, a.product);
     $('sale').classList.add('open');
   }
+  // 契約場所が催事のときは CC・QP を入れる（2026-12-16）
+  function sSaiji() {
+    const on = $('sPlace').value === '催事';
+    $('sSaijiBox').classList.toggle('hide', !on);
+    if (on) $('sCcNames').innerHTML = [...$('sAp').options].map(o => o.value).filter(v => v && !/その他/.test(v)).map(n => '<option value="' + n.replace(/"/g, '&quot;') + '">').join('');
+  }
   function sendSale() {
     const sale = { date: $('sDate').value, customer: $('sCustomer').value.trim(), place: $('sPlace').value, team: $('sTeam').value,
+      cc: $('sPlace').value === '催事' ? $('sCc').value.trim() : '', qp: $('sPlace').value === '催事' ? $('sQp').value.trim() : '',
       appointer: getAp('sAp', 'sApOther'), price: $('sPrice').value, payment: $('sPayment').value, product: checked('sProduct'), note: $('sNote').value.trim(),
       kana: $('sKana').value.trim(), address: $('sAddress').value.trim(), mode: $('sMode').value.trim() };
     if (!sale.date || !sale.customer || !sale.appointer || !(Number(sale.price) > 0) || !sale.product) { alert('契約日・お客様名・アポインター・販売価格・販売商品を入れてください'); return; }
     if (!sale.kana || !sale.address || !sale.mode) { alert('フリガナ・住所・設置時のモードを入れてください'); return; }
+    if (sale.place === '催事' && (!sale.cc || !sale.qp) && !confirm('キャッチャー（CC）かアンケート係（QP）が空です。このまま記録しますか？')) return;
     if (Number(sale.price) >= 10000000 && !confirm('販売価格が ' + Number(sale.price).toLocaleString() + '円 とかなり大きいですが、合っていますか？')) return;
     if (!confirm(sale.customer + '\n' + Number(sale.price).toLocaleString() + '円\nこの内容で記録しますか？')) return;
     setResult('成約', sale);
@@ -1189,6 +1202,7 @@
   $('clearRes').onclick = clearRes;
   $('cancelSale').onclick = () => $('sale').classList.remove('open');
   $('sendSale').onclick = sendSale;
+  $('sPlace').onchange = sSaiji;
   $('closeDay').onclick = () => $('day').classList.remove('open');
   $('saveTimes').onclick = saveTimes;
   $('saveCaps').onclick = saveCaps;
