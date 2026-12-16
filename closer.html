@@ -323,7 +323,9 @@
     <label>フリガナ</label><input id="kana" placeholder="例：ヤマダタロウ">
     <label>住所</label><input id="address" placeholder="例：大阪府豊中市○○町1-2-3">
     <label>契約場所</label><select id="place"></select>
-    <div id="saijiBox"><label>催事のお客様（選ぶと名前とアポインターが入ります）</label><select id="saijiCust"></select></div>
+    <div id="saijiBox"><label>催事のお客様（選ぶと名前とアポインターが入ります）</label><select id="saijiCust"></select>
+      <label>キャッチャー（CC）</label><input id="saleCc" list="ccNames" placeholder="名前">
+      <label>アンケート係（QP）</label><input id="saleQp" list="ccNames" placeholder="名前"><datalist id="ccNames"></datalist></div>
     <label>チーム</label><select id="team"></select>
     <label>アポインター</label><select id="appointer"></select>
     <input id="other" placeholder="アポインターの名前">
@@ -441,7 +443,7 @@
     if (!$('closer').value) { $('msg').textContent = '名前を選んでください'; return; }
     saleYotei = y ? y.id : '';
     $('date').value = todayStr();
-    ['customer', 'kana', 'address', 'mode', 'price', 'note', 'other'].forEach(id => $(id).value = '');
+    ['customer', 'kana', 'address', 'mode', 'price', 'note', 'other', 'saleCc', 'saleQp'].forEach(id => $(id).value = '');
     $('appointer').selectedIndex = 0; $('other').style.display = 'none';
     $('place').selectedIndex = 0; showSaiji();
     document.querySelectorAll('#product input').forEach(c => c.checked = false);
@@ -462,10 +464,12 @@
     const appointer = $('appointer').value === OTHER ? $('other').value.trim() : $('appointer').value;
     const sale = { date: $('date').value, customer: $('customer').value.trim(), place: $('place').value, team: $('team').value,
                    saijiNo: $('place').value === '催事' ? $('saijiCust').value : '',
+                   cc: $('place').value === '催事' ? $('saleCc').value.trim() : '', qp: $('place').value === '催事' ? $('saleQp').value.trim() : '',
                    appointer: appointer, price: $('price').value, payment: $('payment').value, product: products().join(', '), note: $('note').value.trim(),
                    kana: $('kana').value.trim(), address: $('address').value.trim(), mode: $('mode').value.trim() };
     if (!sale.date || !sale.customer || !sale.appointer || !(Number(sale.price) > 0) || !sale.product) { alert('契約日・お客様名・アポインター・販売価格・販売商品を入れてください'); return; }
     if (!sale.kana || !sale.address || !sale.mode) { alert('フリガナ・住所・設置時のモードを入れてください'); return; }
+    if (sale.place === '催事' && (!sale.cc || !sale.qp) && !confirm('キャッチャー（CC）かアンケート係（QP）が空です。このまま記録しますか？')) return;
     if (Number(sale.price) >= 10000000 && !confirm('販売価格が ' + Number(sale.price).toLocaleString() + '円 とかなり大きいですが、合っていますか？')) return;
     if (!confirm(sale.customer + '\n' + Number(sale.price).toLocaleString() + '円\nこの内容で記録しますか？')) return;
     if (record('成約', sale, saleYotei)) {
@@ -480,6 +484,7 @@
     const on = $('place').value === '催事';
     $('saijiBox').style.display = on ? 'block' : 'none';
     if (!on) return;
+    $('ccNames').innerHTML = appointers.filter(Boolean).map(n => '<option value="' + String(n).replace(/"/g, '&quot;') + '">').join('');
     $('saijiCust').innerHTML = '';
     $('saijiCust').add(new Option('選ばない（一覧にいない）', ''));
     saiji.filter(c => !DONE.includes(c.status)).forEach(c => $('saijiCust').add(new Option(c.customer + '（' + c.venue + '・' + (c.status || '') + '）', c.no)));
@@ -492,6 +497,7 @@
     $('appointer').value = known ? c.ap : (c.ap ? OTHER : '');
     $('other').style.display = known || !c.ap ? 'none' : 'block';
     $('other').value = known ? '' : (c.ap || '');
+    $('saleCc').value = c.cc || ''; $('saleQp').value = c.qp || ''; // 会場で入れた CC・QP
   }
 
   function loadSaiji(after) {
