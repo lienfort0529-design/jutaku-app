@@ -428,6 +428,17 @@
     <div class="grid2" id="resBtns" style="margin-top:12px"></div>
     <div class="actions"><button class="cancel" id="closeRes">閉じる</button></div>
     <button class="del hide" id="clearRes">結果を消す</button>
+    <button class="hide" id="openCdate" style="margin-top:12px;width:100%;padding:12px;font-size:16px;border-radius:10px;border:1px solid var(--blue);background:transparent;color:var(--blue)">契約日を直す</button>
+  </div>
+
+  <!-- 成約の契約日を直す（2026-12-16）：担当クローザー本人だけ・同じ月の中だけ -->
+  <div class="sheet" id="cdate">
+    <h2>契約日を直す</h2>
+    <div class="note" id="cdNote">読み込み中…</div>
+    <label>あなたの名前（担当クローザー）</label><select id="cdName"></select>
+    <label>契約日</label><input type="date" id="cdDate">
+    <div class="note">売上シートの契約日と、商談ログの日付が直ります。別の月にするときは売上シートで直してください。</div>
+    <div class="actions"><button class="cancel" id="cdCancel">やめる</button><button id="cdSave">直す</button></div>
   </div>
 
   <!-- 成約（クローザー入力と同じ項目） -->
@@ -1079,6 +1090,7 @@
       $('resBtns').appendChild(b);
     });
     $('clearRes').classList.toggle('hide', !a.result || a.result === '成約');
+    $('openCdate').classList.toggle('hide', a.result !== '成約');
     $('res').classList.add('open');
   }
   function setResult(r, sale) {
@@ -1091,6 +1103,30 @@
   function clearRes() {
     if (!confirm('結果「' + editing.result + '」を消しますか？')) return;
     call('yClearResult', [editing.id], '消しています…', () => $('res').classList.remove('open'));
+  }
+
+  function openCdate() {
+    const a = editing;
+    $('cdNote').textContent = '読み込み中…'; $('cdSave').disabled = true; $('cdDate').value = '';
+    $('cdName').innerHTML = '<option value="">選んでください</option>';
+    [...new Set(cfg.closers.concat(a.cl ? [a.cl] : []))].forEach(n => $('cdName').add(new Option(n, n)));
+    $('cdate').classList.add('open');
+    google.script.run.withSuccessHandler(r => {
+      const [y, m] = r.date.split('-').map(Number), last = new Date(y, m, 0).getDate();
+      $('cdDate').value = r.date; $('cdDate').min = r.date.slice(0, 8) + '01'; $('cdDate').max = r.date.slice(0, 8) + String(last).padStart(2, '0');
+      $('cdNote').textContent = r.customer + '　今の契約日 ' + Number(r.date.slice(5, 7)) + '/' + Number(r.date.slice(8, 10)) + '　担当 ' + r.closer;
+      $('cdSave').disabled = false;
+    }).withFailureHandler(e => { $('cdNote').textContent = e.message; }).yContract(a.id);
+  }
+  function saveCdate() {
+    const name = $('cdName').value, date = $('cdDate').value;
+    if (!name) { alert('名前を選んでください'); return; }
+    if (name !== editing.cl) { alert('契約日を直せるのは担当クローザー（' + editing.cl + '）だけです'); return; }
+    if (!date) { alert('契約日を選んでください'); return; }
+    call('ySaleDate', [editing.id, name, date], '直しています…', () => {
+      $('cdate').classList.remove('open'); $('res').classList.remove('open');
+      $('msg').textContent = '契約日を直しました：' + editing.customer + ' ' + Number(date.slice(5, 7)) + '/' + Number(date.slice(8, 10));
+    });
   }
 
   function openSale(a) {
@@ -1200,6 +1236,9 @@
   $('moveForm').onclick = moveForm;
   $('closeRes').onclick = () => $('res').classList.remove('open');
   $('clearRes').onclick = clearRes;
+  $('openCdate').onclick = openCdate;
+  $('cdCancel').onclick = () => $('cdate').classList.remove('open');
+  $('cdSave').onclick = saveCdate;
   $('cancelSale').onclick = () => $('sale').classList.remove('open');
   $('sendSale').onclick = sendSale;
   $('sPlace').onchange = sSaiji;
