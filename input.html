@@ -254,6 +254,7 @@
     }
     // 地図の画面は全面を地図に使うので左メニューを出さない
     if (document.getElementById('map')) return;
+    if (/[?&]agent=1/.test(location.search)) return; // 代理店の画面の中の商談予定（2026-12-16）
     var gh = /github\.io$/.test(location.hostname);
     var a0 = document.querySelector('a.lf-back, a[href*="?page="]');
     var base = a0 ? a0.href.split('?')[0] : '';
@@ -788,8 +789,15 @@
       x.onclick = () => { mTable = t.table; render(); };
       seg.appendChild(x);
     });
+    if (MB.regions) { // 地域の振り分け（2026-12-16）
+      const x = document.createElement('button');
+      x.textContent = '地域'; x.className = mTable === '地域' ? 'on' : '';
+      x.onclick = () => { mTable = '地域'; render(); };
+      seg.appendChild(x);
+    }
     $('view').appendChild(seg);
-    const T = MB.tables.find(t => t.table === mTable), out = MB.pending.filter(p => p.table === mTable);
+    if (mTable === '地域' && MB.regions) return renderRegion();
+    const T = MB.tables.find(t => t.table === mTable) || MB.tables[0], out = MB.pending.filter(p => p.table === T.table);
     const groups = [...new Set(T.groups.filter(Boolean))];
     // 足す
     const a = card('新しい人を足す', T.month + 'の表から');
@@ -817,6 +825,29 @@
     });
     $('view').appendChild(c);
     $('view').insertAdjacentHTML('beforeend', '<div class="note">名前を直すと、今月の記録（叩きのログ・商談ログ・売上・商談予定）の名前も直ります。「来月から外す」は月替わりで来月の表から名前が消えます（今月の数字は残ります）。名前を直した人は、叩きカウンター・クローザー入力で名前を選び直してください</div>');
+  }
+  // 地域の振り分け：一人ずつ 関西・催事・関東・九州 を選ぶ。アプリの名前の選択肢がこの順で見出し付きになる
+  function renderRegion() {
+    const L = MB.regionList || ['関西', '催事', '関東', '九州'], R = MB.regions, ord = n => { const i = L.indexOf(R[n]); return i < 0 ? L.length : i; };
+    const names = Object.keys(R).sort((x, y) => ord(x) - ord(y) || x.localeCompare(y, 'ja'));
+    const c = card('地域の振り分け（' + names.length + '人）', '選ぶとすぐ保存します。九州支社のシートにいる人は、はじめから九州');
+    let last = null;
+    names.forEach(n => {
+      const g = L.includes(R[n]) ? R[n] : '未設定';
+      if (g !== last) { last = g; c.insertAdjacentHTML('beforeend', '<div class="subh" style="color:#4b5567;margin:12px 0 4px">' + esc(g) + '（' + names.filter(x => (L.includes(R[x]) ? R[x] : '未設定') === g).length + '人）</div>'); }
+      const d = document.createElement('div'), sel = document.createElement('select');
+      d.className = 'sl'; d.style.alignItems = 'center';
+      d.innerHTML = '<div><b></b></div>';
+      d.querySelector('b').textContent = n;
+      sel.style.width = 'auto';
+      sel.add(new Option('未設定', ''));
+      L.forEach(r => sel.add(new Option(r, r)));
+      sel.value = L.includes(R[n]) ? R[n] : '';
+      sel.onchange = () => memberCall('memberRegionSave', [n, sel.value], n + ' さんを「' + (sel.value || '未設定') + '」にしました');
+      d.appendChild(sel);
+      c.appendChild(d);
+    });
+    $('view').appendChild(c);
   }
   function memberMenu(n, out) {
     const a = prompt(n + ' さん\n1：名前を直す\n2：' + (out ? '来月から外すのをやめる' : '来月から外す') + '\n番号を入れてください');
