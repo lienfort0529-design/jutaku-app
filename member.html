@@ -849,22 +849,48 @@
     });
     $('view').appendChild(c);
   }
+  // 名前を押すと、下からボタンの並んだ画面が出る（2026-12-16：番号を打たずに押すだけ）
   function memberMenu(n, out, g, groups) {
-    const others = (groups || []).filter(x => x !== g); // 区分（フル・スポット・インターン）を変える（2026-12-16）
-    const a = prompt(n + ' さん' + (g ? '（' + g + '）' : '') + '\n1：名前を直す\n2：' + (out ? '来月から外すのをやめる' : '来月から外す') + (others.length ? '\n3：区分を変える' : '') + '\n番号を入れてください');
-    if (a === '3' && others.length) {
-      const k = prompt(n + ' さんを、どの区分にしますか？（今：' + g + '）\n' + others.map((x, i) => (i + 1) + '：' + x).join('\n') + '\n番号を入れてください');
-      const to = others[Number(k) - 1];
-      if (to && confirm(n + ' さんを「' + g + '」から「' + to + '」に変えますか？\n今月の' + mTable + 'の表で、今すぐ列が移ります（数字はそのまま）')) memberCall('memberMove', [mTable, n, to], n + ' さんを「' + to + '」にしました');
-      return;
+    const old = document.getElementById('mSheet'); if (old) old.remove();
+    const bg = document.createElement('div');
+    bg.id = 'mSheet';
+    bg.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;display:flex;align-items:flex-end;justify-content:center';
+    const p = document.createElement('div');
+    p.style.cssText = 'background:#fff;color:#18202e;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))';
+    const close = () => bg.remove();
+    bg.onclick = e => { if (e.target === bg) close(); };
+    const btn = (label, css, fn) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = 'min-height:46px;padding:10px 12px;font-size:15px;font-weight:600;border-radius:10px;' + css; b.onclick = fn; return b; };
+    p.innerHTML = '<div style="font-size:18px;font-weight:700"></div><div style="font-size:13px;color:#6b7486;margin-top:2px"></div>';
+    p.firstChild.textContent = n + ' さん';
+    p.children[1].textContent = mTable + 'の表' + (g ? '・今は「' + g + '」' : '');
+    if ((groups || []).length > 1) { // 区分：押すとすぐ変わる（今の区分は色つき）
+      p.insertAdjacentHTML('beforeend', '<div style="font-size:13px;font-weight:600;color:#4b5567;margin:16px 0 6px">区分</div>');
+      const row = document.createElement('div');
+      row.style.cssText = 'display:grid;grid-template-columns:repeat(' + groups.length + ',1fr);gap:8px';
+      groups.forEach(x => {
+        const on = x === g;
+        row.appendChild(btn(x, on ? 'border:1px solid #2a56a8;background:#2a56a8;color:#fff' : 'border:1px solid #b9c2d0;background:#fff;color:#18202e', () => {
+          if (on) return;
+          if (!confirm(n + ' さんを「' + g + '」から「' + x + '」に変えますか？\n今月の' + mTable + 'の表で、今すぐ列が移ります（数字はそのまま）')) return;
+          close(); memberCall('memberMove', [mTable, n, x], n + ' さんを「' + x + '」にしました');
+        }));
+      });
+      p.appendChild(row);
     }
-    if (a === '1') {
+    const col = document.createElement('div');
+    col.style.cssText = 'display:grid;gap:8px;margin-top:16px';
+    col.appendChild(btn('名前を直す', 'border:1px solid #b9c2d0;background:#fff;color:#18202e', () => {
       const nn = prompt('新しい名前（今月の記録の名前も直ります）', n);
-      if (nn && nn.trim() && nn.trim() !== n) memberCall('memberRename', [mTable, n, nn.trim()], '名前を直しました：' + n + ' → ' + nn.trim());
-    } else if (a === '2') {
-      if (out) memberCall('memberRemove', [mTable, n, false], n + ' さんを外すのをやめました');
-      else if (confirm(n + ' さんを来月の' + mTable + 'の表から外しますか？（今月はそのまま）')) memberCall('memberRemove', [mTable, n, true], n + ' さんは来月から外れます');
-    }
+      if (nn && nn.trim() && nn.trim() !== n) { close(); memberCall('memberRename', [mTable, n, nn.trim()], '名前を直しました：' + n + ' → ' + nn.trim()); }
+    }));
+    col.appendChild(btn(out ? '来月から外すのをやめる' : '来月から外す', 'border:1px solid #c0392b;background:#fff;color:#c0392b', () => {
+      if (out) { close(); memberCall('memberRemove', [mTable, n, false], n + ' さんを外すのをやめました'); }
+      else if (confirm(n + ' さんを来月の' + mTable + 'の表から外しますか？（今月はそのまま）')) { close(); memberCall('memberRemove', [mTable, n, true], n + ' さんは来月から外れます'); }
+    }));
+    col.appendChild(btn('閉じる', 'border:0;background:#eef1f6;color:#4b5567', close));
+    p.appendChild(col);
+    bg.appendChild(p);
+    document.body.appendChild(bg);
   }
 
   // ===== KPI一覧（管理者） =====
