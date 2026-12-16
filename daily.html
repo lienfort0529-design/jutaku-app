@@ -317,6 +317,10 @@
         <input id="nextA" type="number" inputmode="numeric" min="0">
         <div class="need" id="needT"></div>
       </div>
+      <div id="nextS">
+        <label>催事のアポ（件）</label>
+        <input id="nextSA" type="number" inputmode="numeric" min="0">
+      </div>
       <div id="nextC">
         <label>成約（件）</label>
         <input id="nextWon" type="number" inputmode="numeric" min="0">
@@ -393,6 +397,7 @@
     let p = '';
     if (D.role.t) p += D.gt ? row('叩きの目標', '叩き ' + D.gt.k + '／対面 ' + D.gt.t + '／アポ ' + D.gt.a) : '<div class="note">今日の叩きの目標がまだです（叩きカウンターで入れます）</div>';
     if (D.role.c) p += D.gc ? row('商談の目標', '商談 ' + D.gc.m + '／成約 ' + D.gc.won) : '';
+    if (D.role.s) p += D.gs ? row('催事のアポの目標', D.gs.a) : '';
     p += '<div class="row"><span>今日試すこと</span><b style="font-weight:400;font-size:14px;max-width:70%">' + (D.prevAct ? esc(D.prevAct) : '<span class="mute">前の日のActなし</span>') + '</b></div>';
     $('plan').innerHTML = p;
     $('cGoalCard').classList.toggle('hide', !D.role.c);
@@ -411,6 +416,14 @@
         rateRow('成約率', c.won, c.m, pr.win) +
         (c.sales ? '<div class="row"><span>売上</span><b>' + Math.round(c.sales / 10000).toLocaleString() + '万円</b></div>' : '');
     }
+    if (D.role.s) (D.s || []).forEach(v => { // 催事の活動メンバーの日（2026-12-16）
+      const seat = v.seatW + v.seatS;
+      h += '<div class="note" style="margin-top:8px"><b>催事　' + esc(v.venue) + '</b></div>' +
+        row('キャッチ配布', v.dist) + row('キャッチ成功', v.catch) +
+        row('着座', seat, null, '<span class="mute">（両面 ' + v.seatW + '・片面 ' + v.seatS + '）</span>') +
+        row('アポ（会場）', v.apo, null, '<span class="mute">（両面 ' + v.apoW + '・片面 ' + v.apoS + '）</span>') + rateRow('着座アポ率', v.apo, seat) +
+        row('本人のアポ', v.mine.any, D.gs ? D.gs.a : null, '<span class="mute">（CC ' + v.mine.cc + '・QP ' + v.mine.qp + '・AP ' + v.mine.ap + '）</span>');
+    });
     $('nums').innerHTML = h;
     // Check
     $('triedBox').classList.toggle('hide', !D.prevAct);
@@ -424,9 +437,11 @@
     fillNextDay();
     $('nextT').classList.toggle('hide', !D.role.t);
     $('nextC').classList.toggle('hide', !D.role.c);
+    $('nextS').classList.toggle('hide', !D.role.s);
     const nd = curNext();
     $('nextA').value = nd && nd.t ? nd.t.a : (store('dDraft:' + D.name + ':nextA') || (D.gt ? D.gt.a : ''));
     $('nextWon').value = nd && nd.c ? nd.c.won : (store('dDraft:' + D.name + ':nextWon') || (D.gc ? D.gc.won : ''));
+    $('nextSA').value = nd && nd.s ? nd.s.a : (store('dDraft:' + D.name + ':nextSA') || (D.gs ? D.gs.a : ''));
     renderNeed();
     $('send').textContent = r ? '直して送る（「修正」で流れます）' : '日報を送る（LINE WORKSに流れます）';
   }
@@ -459,7 +474,7 @@
 
   $('name').onchange = () => { store('dName' + BR, $('name').value); load($('name').value); };
   // 書きかけはスマホに残す（送る前に閉じても消えない）
-  FIELDS.concat(['nextA', 'nextWon']).forEach(id => $(id).addEventListener('input', () => { if (D && D.name) store('dDraft:' + D.name + ':' + id, $(id).value); }));
+  FIELDS.concat(['nextA', 'nextWon', 'nextSA']).forEach(id => $(id).addEventListener('input', () => { if (D && D.name) store('dDraft:' + D.name + ':' + id, $(id).value); }));
   ['nextA', 'nextWon'].forEach(id => $(id).addEventListener('input', renderNeed));
   $('nextDay').onchange = () => {
     if (!D || !D.name) return;
@@ -467,6 +482,7 @@
     const nd = curNext(); // その日の目標がもう入っていれば出す
     if (nd && nd.t) $('nextA').value = nd.t.a;
     if (nd && nd.c) $('nextWon').value = nd.c.won;
+    if (nd && nd.s) $('nextSA').value = nd.s.a;
     renderNeed();
   };
   document.querySelectorAll('#vb button').forEach(b => b.onclick = () => setVerdict(b.dataset.v));
@@ -481,7 +497,7 @@
 
   $('send').onclick = () => {
     if (busy || !D || !D.name) return;
-    const f = { verdict: verdict, nextDay: $('nextDay').value, nextA: $('nextA').value, nextWon: $('nextWon').value };
+    const f = { verdict: verdict, nextDay: $('nextDay').value, nextA: $('nextA').value, nextWon: $('nextWon').value, nextS: D.role.s ? $('nextSA').value : undefined };
     FIELDS.forEach(id => f[id] = $(id).value.trim());
     if (D.prevAct && !verdict) { alert('前回のActを試した結果（◯△✕ー）を選んでください'); return; }
     if (!f.why) { alert('いちばんの課題と原因を書いてください'); return; }
@@ -489,11 +505,12 @@
     if (!f.metric) { alert('どの数字で確かめるかを書いてください'); return; }
     if (D.role.t && f.nextA === '') { alert('次の稼働日のアポの目標を入れてください'); return; }
     if (D.role.c && f.nextWon === '') { alert('次の稼働日の成約の目標を入れてください'); return; }
+    if (D.role.s && f.nextS === '') { alert('次の稼働日の催事のアポの目標を入れてください'); return; }
     if (!confirm((D.report ? '直した日報' : '日報') + 'を LINE WORKS のグループに送ります。よろしいですか？')) return;
     busy = true; $('send').disabled = true; $('msg').style.color = '#555'; $('msg').textContent = '送信中…';
     google.script.run.withSuccessHandler(r => {
       busy = false; $('send').disabled = false;
-      FIELDS.concat(['verdict', 'nextA', 'nextWon', 'nextDay']).forEach(id => { try { localStorage.removeItem('dDraft:' + D.name + ':' + id); } catch (e) {} });
+      FIELDS.concat(['verdict', 'nextA', 'nextWon', 'nextSA', 'nextDay']).forEach(id => { try { localStorage.removeItem('dDraft:' + D.name + ':' + id); } catch (e) {} });
       $('msg').style.color = r.warn ? '#d35400' : '#27ae60';
       $('msg').textContent = r.warn || ('送りました（' + r.at + '）' + (r.edited ? '。修正としてグループに流れました' : '。おつかれさまでした！'));
       load(D.name);
