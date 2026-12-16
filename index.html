@@ -222,6 +222,7 @@
     }
     // 地図の画面は全面を地図に使うので左メニューを出さない
     if (document.getElementById('map')) return;
+    if (/[?&]agent=1/.test(location.search)) return; // 代理店の画面の中の商談予定（2026-12-16）
     var gh = /github\.io$/.test(location.hostname);
     var a0 = document.querySelector('a.lf-back, a[href*="?page="]');
     var base = a0 ? a0.href.split('?')[0] : '';
@@ -304,6 +305,9 @@
   <div class="rows">
     <a class="app" href="daily.html"><i><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h3"/></svg></i>
       <div><span class="en">DAILY</span><b>日報</b><small>今日の結果・Check・明日のAct → LINE WORKS</small></div><em>›</em></a>
+    <!-- 勉強課題（YouTube学習アウトプット。2026-12-16） -->
+    <a class="app" href="study.html"><i><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M10 8.5v5l4.5-2.5z"/><path d="M8 21h8"/></svg></i>
+      <div><span class="en">STUDY</span><b>勉強課題</b><small>YouTube学習アウトプット → LINE WORKS（締切24時）</small></div><em>›</em></a>
     <a class="app" href="saiji.html"><i><svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M14 3v5h5M8 12h8M8 16h8"/></svg></i>
       <div><span class="en">REPORT</span><b>催事</b><small>お客様登録・日報・お客様の一覧</small></div><em>›</em></a>
     <a class="app" href="sales.html"><i><svg viewBox="0 0 24 24"><path d="M6 4l6 8 6-8M12 12v8M7 13h10M7 17h10"/></svg></i>
