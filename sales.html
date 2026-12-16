@@ -304,7 +304,9 @@
     <label>フリガナ</label><input id="nKana" placeholder="例：ヤマダタロウ">
     <label>住所</label><input id="nAddress" placeholder="例：大阪府豊中市○○町1-2-3">
     <label>契約場所</label><select id="nPlace"></select>
-    <div id="nSaijiBox" class="hide"><label>催事のお客様（選ぶと名前とアポインターが入ります）</label><select id="nSaiji"></select></div>
+    <div id="nSaijiBox" class="hide"><label>催事のお客様（選ぶと名前とアポインターが入ります）</label><select id="nSaiji"></select>
+      <label>キャッチャー（CC）</label><input id="nCc" list="nCcNames" placeholder="名前">
+      <label>アンケート係（QP）</label><input id="nQp" list="nCcNames" placeholder="名前"><datalist id="nCcNames"></datalist></div>
     <label>チーム</label><select id="nTeam"></select>
     <label>アポインター</label><select id="nAp"></select><input id="nApOther" class="hide" placeholder="アポインターの名前" style="margin-top:6px">
     <label>販売価格（円）</label><input id="nPrice" type="number" inputmode="numeric" placeholder="例：2750000">
@@ -404,7 +406,7 @@
       opt($('nAp'), c.appointers.filter(Boolean).concat([OTHER]), '選んでください');
       $('nProd').innerHTML = c.options.products.map(v => '<button type="button">' + esc(v) + '</button>').join('');
       $('nProd').querySelectorAll('button').forEach(b => b.onclick = () => b.classList.toggle('on'));
-      $('nDate').value = D.today; ['nCustomer', 'nKana', 'nAddress', 'nMode', 'nPrice', 'nNote', 'nApOther'].forEach(id => $(id).value = '');
+      $('nDate').value = D.today; ['nCustomer', 'nKana', 'nAddress', 'nMode', 'nPrice', 'nNote', 'nApOther', 'nCc', 'nQp'].forEach(id => $(id).value = '');
       $('nApOther').classList.add('hide'); showSaiji();
       $('new').classList.add('open');
     };
@@ -415,6 +417,7 @@
   function showSaiji() {
     const on = $('nPlace').value === '催事';
     $('nSaijiBox').classList.toggle('hide', !on);
+    if (on) $('nCcNames').innerHTML = CFG.appointers.filter(Boolean).map(n => '<option value="' + esc(n) + '">').join('');
     if (on) $('nSaiji').innerHTML = '<option value="">選ばない（一覧にいない）</option>' + (CFG.saiji || []).filter(c => !SAIJI_DONE.includes(c.status))
       .map(c => '<option value="' + esc(c.no) + '">' + esc(c.customer + '（' + c.venue + '・' + (c.status || '') + '）') + '</option>').join('');
   }
@@ -424,16 +427,19 @@
     $('nCustomer').value = c.customer;
     if (CFG.appointers.includes(c.ap)) { $('nAp').value = c.ap; $('nApOther').classList.add('hide'); }
     else if (c.ap) { $('nAp').value = OTHER; $('nApOther').value = c.ap; $('nApOther').classList.remove('hide'); }
+    $('nCc').value = c.cc || ''; $('nQp').value = c.qp || ''; // 会場で入れた CC・QP
   }
   function sendNew() {
     const closer = $('nCloser').value, ap = $('nAp').value === OTHER ? $('nApOther').value.trim() : $('nAp').value;
     const sale = { date: $('nDate').value, customer: $('nCustomer').value.trim(), place: $('nPlace').value, team: $('nTeam').value,
-      saijiNo: $('nPlace').value === '催事' ? $('nSaiji').value : '', appointer: ap, price: $('nPrice').value, payment: $('nPay').value,
+      saijiNo: $('nPlace').value === '催事' ? $('nSaiji').value : '', appointer: ap,
+      cc: $('nPlace').value === '催事' ? $('nCc').value.trim() : '', qp: $('nPlace').value === '催事' ? $('nQp').value.trim() : '', price: $('nPrice').value, payment: $('nPay').value,
       product: [...$('nProd').querySelectorAll('button.on')].map(b => b.textContent).join(', '), note: $('nNote').value.trim(),
       kana: $('nKana').value.trim(), address: $('nAddress').value.trim(), mode: $('nMode').value.trim() };
     if (!closer) { alert('クローザーを選んでください'); return; }
     if (!sale.date || !sale.customer || !sale.appointer || !(Number(sale.price) > 0) || !sale.product) { alert('契約日・お客様名・アポインター・販売価格・販売商品を入れてください'); return; }
     if (!sale.kana || !sale.address || !sale.mode) { alert('フリガナ・住所・設置時のモードを入れてください'); return; }
+    if (sale.place === '催事' && (!sale.cc || !sale.qp) && !confirm('キャッチャー（CC）かアンケート係（QP）が空です。このまま記録しますか？')) return;
     if (Number(sale.price) >= 10000000 && !confirm('販売価格が ' + Number(sale.price).toLocaleString() + '円 とかなり大きいですが、合っていますか？')) return;
     if (!confirm(sale.customer + '\n' + Number(sale.price).toLocaleString() + '円（CL ' + closer + '）\nこの内容で記録しますか？')) return;
     store('salesCloser', closer);
