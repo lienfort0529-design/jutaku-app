@@ -83,3 +83,48 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbwuSrk2ny2oWX1hnTH2645A
   // 画面をスマホに保存しておく（sw.js）
   if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 })();
+
+// 名前の選択肢を地域ごとに見出しを付けて並べる（2026-12-16）：関西・催事・関東・九州・未設定
+// 対応表はサーバーの lfRegions（成績の画面の「メンバー」→「地域」で振り分け）。名前の選択肢かどうかも、この表にある名前かで見分ける
+(function () {
+  if (window.__lfRegion) return; // lf.html と api.js の両方に入っているので1回だけ
+  window.__lfRegion = 1;
+  var KEY = 'lfRegions', ORD = ['関西', '催事', '関東', '九州'], R = {};
+  try { R = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
+  var has = function (v) { return Object.prototype.hasOwnProperty.call(R, v); };
+  var sig = function (sel) { return [].map.call(sel.options, function (o) { return o.value; }).join('\u0001') + '\u0002' + Object.keys(R).length; };
+  function group(sel) {
+    if (sel.multiple || sel.dataset.lfg === sig(sel)) return;
+    var opts = [].slice.call(sel.options), names = opts.filter(function (o) { return o.value && has(o.value); });
+    if (names.length < 2 || !opts.some(function (o) { return R[o.value]; })) { sel.dataset.lfg = sig(sel); return; } // 1人も振り分けていなければそのまま
+    var v = sel.value, first = opts.indexOf(names[0]), top = [], bottom = [];
+    opts.forEach(function (o, i) { if (names.indexOf(o) < 0) (i < first ? top : bottom).push(o); });
+    while (sel.firstChild) sel.removeChild(sel.firstChild);
+    top.forEach(function (o) { sel.appendChild(o); });
+    ORD.concat(['']).forEach(function (g) {
+      var l = names.filter(function (o) { return (ORD.indexOf(R[o.value]) < 0 ? '' : R[o.value]) === g; });
+      if (!l.length) return;
+      var og = document.createElement('optgroup');
+      og.label = g || '未設定';
+      l.forEach(function (o) { og.appendChild(o); });
+      sel.appendChild(og);
+    });
+    bottom.forEach(function (o) { sel.appendChild(o); });
+    sel.value = v;
+    sel.dataset.lfg = sig(sel);
+  }
+  var timer = 0;
+  function all() { timer = 0; [].forEach.call(document.querySelectorAll('select'), group); }
+  function later() { if (!timer) timer = setTimeout(all, 0); }
+  document.addEventListener('DOMContentLoaded', function () {
+    all();
+    new MutationObserver(later).observe(document.body, { childList: true, subtree: true });
+    try {
+      google.script.run.withSuccessHandler(function (r) {
+        R = r || {};
+        try { localStorage.setItem(KEY, JSON.stringify(R)); } catch (e) {}
+        all();
+      }).withFailureHandler(function () {}).lfRegions();
+    } catch (e) {}
+  });
+})();
