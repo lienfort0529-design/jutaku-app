@@ -28,10 +28,6 @@
   .card .t b { font-size: 16px; } .card .t span { font-size: 12px; white-space: nowrap; }
   .kv { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; margin-top: 8px; }
   .kv div { display: flex; flex-direction: column; } .kv small { font-size: 11px; } .kv b { font-size: 15px; font-family: var(--num, sans-serif); }
-  .mem { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
-  .mem button { padding: 7px 11px; font-size: 14px; border-radius: 16px; border: 1px solid var(--line, #ccc); background: var(--surface, #fff); color: inherit; }
-  .mem button.on { background: #2a56a8; border-color: #2a56a8; color: #fff; font-weight: 600; }
-  .memAdd { display: flex; gap: 6px; margin-top: 6px; } .memAdd button { flex: none; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line, #ccc); background: var(--surface, #fff); color: inherit; font-size: 15px; }
   .chip { font-size: 12px; padding: 2px 9px; border-radius: 10px; font-weight: 600; white-space: nowrap; }
   .meta { font-size: 13px; margin-top: 4px; }
   .note { font-size: 13px; margin: 6px 0; }
@@ -277,26 +273,7 @@
   <div class="tabs"><a class="reg" href="ap.html">＋ お客様登録</a><button data-v="nippo" class="on">日報</button><button data-v="cust">お客様</button></div>
   <div id="msg"></div>
   <div id="nippoBox">
-    <div class="card close" id="closeCard">
-      <div class="t"><b>今日の締め</b><span>会場ごと・1日1回</span></div>
-      <div class="two"><div><label>催事会場</label><select id="cVenue"></select></div><div><label>日付</label><input id="cDate" type="date"></div></div>
-      <div class="two">
-        <div><label>スタッフ数</label><input id="c-staff" type="number" inputmode="numeric" min="0"></div>
-        <div><label>キャッチ配布数</label><input id="c-dist" type="number" inputmode="numeric" min="0"></div>
-        <div><label>キャッチ成功数</label><input id="c-catch" type="number" inputmode="numeric" min="0"></div>
-        <div><label>抽選参加数</label><input id="c-lottery" type="number" inputmode="numeric" min="0"></div>
-        <div><label>着座_両面</label><input id="c-seatW" type="number" inputmode="numeric" min="0"></div>
-        <div><label>着座_片面</label><input id="c-seatS" type="number" inputmode="numeric" min="0"></div>
-        <div><label>戸建数</label><input id="c-house" type="number" inputmode="numeric" min="0"></div>
-      </div>
-      <div class="note" id="cCalc"></div>
-      <label>本日の活動メンバー（押して選ぶ）</label>
-      <div class="mem" id="cMem"></div>
-      <div class="memAdd"><input id="cMemNew" list="dlNames" placeholder="一覧にない人は名前を入れて「追加」"><button type="button" id="cMemAdd">追加</button></div>
-      <div class="note" id="cMemCount"></div>
-      <button class="ok" id="cSend" style="width:100%;padding:13px;font-size:16px;font-weight:600;border-radius:12px;border:0">締めを送る</button>
-      <div class="note">アポ獲得数（両面・片面）は、登録したお客様から自動で数えます。同じ日・会場で送り直すと上書きします。送ると「住宅設備」のトークに流れます。活動メンバーに入れた人は、日報と勉強課題を出す人になります。</div>
-    </div>
+    <div class="note">今日の締めは、メニューの「日報」→「催事の締め」から送ります。</div>
     <div class="row"><select id="nMonth" aria-label="月"></select><select id="nVenue" aria-label="会場"></select></div>
     <div class="note" id="nCount"></div>
     <div class="grid" id="nList"></div>
@@ -352,7 +329,6 @@
 
   // ===== 日報 =====
   function renderNippo() {
-    closeInit();
     const months = [...new Set(D.nippo.map(r => r.date.slice(0, 7)))].sort().reverse();
     $('nMonth').innerHTML = '<option value="">すべての月</option>' + months.map(m => '<option value="' + m + '">' + Number(m.slice(0, 4)) + '年' + Number(m.slice(5)) + '月</option>').join('');
     $('nMonth').value = nMonthSel !== null ? nMonthSel : (months.includes(D.today.slice(0, 7)) ? D.today.slice(0, 7) : months[0] || '');
@@ -377,61 +353,6 @@
     $('eForm').innerHTML = '<div class="two">' + D.nedit.map(c => '<div><label>' + esc(D.nhead[c - 2] || c) + '</label><input type="number" inputmode="numeric" min="0" data-c="' + c + '" value="' + esc(String(r.d[c - 2] || '').replace(/,/g, '')) + '"></div>').join('') + '</div>';
     $('edit').classList.add('open');
   }
-
-  // ===== 今日の締め（2026-11-23 お客様登録から移した） =====
-  const CLOSE = ['staff', 'dist', 'catch', 'lottery', 'seatW', 'seatS', 'house'];
-  const cnum = k => $('c-' + k).value === '' ? '' : Number($('c-' + k).value);
-  function closeInit() {
-    const cur = $('cVenue').value || store('ap-venue') || '';
-    $('cVenue').innerHTML = '<option value="">選んでください</option>' + D.venues.map(v => '<option>' + esc(v) + '</option>').join('');
-    $('cVenue').value = D.venues.includes(cur) ? cur : '';
-    if (!$('cDate').value) $('cDate').value = D.today;
-    closeCalc();
-    memLoad();
-  }
-  // 本日の活動メンバー（2026-12-16）。会場・日付を変えたら、送ったことがある分を入れ直す
-  let mem = [], memKey = '';
-  function memLoad() {
-    const k = $('cDate').value + '|' + $('cVenue').value;
-    if (k !== memKey) { memKey = k; mem = ((D.members || {})[k] || []).slice(); }
-    memRender();
-  }
-  function memRender() {
-    const all = [...new Set(mem.concat(D.appNames || [], D.names || []))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'ja'));
-    $('cMem').innerHTML = all.map(n => '<button type="button" data-n="' + esc(n) + '"' + (mem.includes(n) ? ' class="on"' : '') + '>' + esc(n) + '</button>').join('');
-    $('cMemCount').textContent = mem.length ? '選んだ人：' + mem.length + '人' : 'まだ選んでいません（1人以上）';
-  }
-  function memAdd() {
-    const n = $('cMemNew').value.trim();
-    if (!n) return;
-    if (n.length > 40) { alert('名前が長すぎます'); return; }
-    if (!mem.includes(n)) mem.push(n);
-    $('cMemNew').value = '';
-    memRender();
-  }
-  function closeCalc() {
-    const d = cnum('dist'), c = cnum('catch'), w = cnum('seatW'), s = cnum('seatS');
-    $('cCalc').textContent = 'キャッチ失注数：' + (d === '' ? '-' : d - (c || 0)) + '　着座数：' + (w === '' && s === '' ? '-' : (w || 0) + (s || 0));
-  }
-  function closeSend() {
-    const it = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 8), venue: $('cVenue').value, date: $('cDate').value };
-    CLOSE.forEach(k => it[k] = cnum(k));
-    if (!it.venue || !it.date) { alert('催事会場と日付を入れてください'); return; }
-    if (CLOSE.some(k => it[k] === '' || it[k] < 0)) { alert('数字を全部入れてください（0 も入れられます）'); return; }
-    if (it.catch > it.dist) { alert('キャッチ成功数が配布数より多くなっています'); return; }
-    if (!mem.length) { alert('本日の活動メンバーを選んでください（1人以上）'); return; }
-    it.members = mem.slice();
-    if (!confirm(it.date + ' ' + it.venue + '\n配布 ' + it.dist + '・成功 ' + it.catch + '・着座 ' + (it.seatW + it.seatS) + '\n活動メンバー ' + mem.length + '人：' + mem.join('、') + '\nこの内容で送りますか？（トークに流れます）')) return;
-    store('ap-venue', it.venue);
-    setBusy(true, '送信中…');
-    google.script.run.withSuccessHandler(r => {
-      if (r.errors && r.errors.length) { setBusy(false); alert(r.errors.join('\n')); return; }
-      CLOSE.forEach(k => $('c-' + k).value = '');
-      memKey = '';
-      google.script.run.withSuccessHandler(x => { got(x); $('msg').textContent = '締めを送りました：' + it.date + ' ' + it.venue + (r.warn ? '（' + r.warn + '）' : ''); }).withFailureHandler(fail0).saijiData();
-    }).withFailureHandler(e => { setBusy(false); alert(e.message); }).addNippo([it]);
-  }
-  const fail0 = e => { setBusy(false); $('msg').textContent = 'エラー: ' + e.message; };
 
   // ===== お客様 =====
   const CI = { no: 0, date: 1, venue: 2, customer: 3, age: 4, tel: 5, area: 6, cc: 7, qp: 8, ap: 9, cl: 10, status: 11, next: 12, survey: 13, price: 18 };
@@ -498,12 +419,6 @@
   $('cq').oninput = renderCust;
   $('eCancel').onclick = () => $('edit').classList.remove('open');
   $('eSave').onclick = save;
-  CLOSE.forEach(k => $('c-' + k).oninput = closeCalc);
-  $('cSend').onclick = closeSend;
-  $('cMem').onclick = e => { const b = e.target.closest('button'); if (!b) return; const n = b.dataset.n; mem = mem.includes(n) ? mem.filter(x => x !== n) : mem.concat(n); memRender(); };
-  $('cMemAdd').onclick = memAdd;
-  $('cMemNew').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); memAdd(); } };
-  ['cVenue', 'cDate'].forEach(id => $(id).addEventListener('change', memLoad));
   view = store('saijiView') === 'cust' ? 'cust' : 'nippo';
   load();
 </script>
