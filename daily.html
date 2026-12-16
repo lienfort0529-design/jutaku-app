@@ -43,6 +43,14 @@
   #msg { text-align: center; min-height: 20px; font-size: 15px; font-weight: 600; white-space: pre-line; }
   .done { background: #e8f6ee; color: #1e7b47; border-radius: 10px; padding: 10px; text-align: center; font-size: 15px; margin-top: 12px; }
   .hide { display: none; }
+  .dtabs { display: flex; gap: 6px; margin: 4px 0 10px; }
+  .dtabs button { flex: 1; padding: 10px 6px; font-size: 15px; font-weight: 600; border-radius: 10px; border: 1px solid var(--line, #ccc); background: var(--surface, #fff); color: inherit; }
+  .dtabs button.on { background: #2c6fbb; border-color: #2c6fbb; color: #fff; }
+  .cgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  .mem { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+  .mem button { padding: 7px 11px; font-size: 14px; border-radius: 16px; border: 1px solid var(--line, #ccc); background: var(--surface, #fff); color: inherit; }
+  .mem button.on { background: #2c6fbb; border-color: #2c6fbb; color: #fff; font-weight: 600; }
+  .memAdd { display: flex; gap: 6px; margin-top: 6px; } .memAdd button { flex: none; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line, #ccc); background: var(--surface, #fff); color: inherit; font-size: 15px; }
   .note { font-size: 13px; color: #888; margin-top: 8px; line-height: 1.5; }
 </style>
 <script>window.LF_BR = '';</script>
@@ -268,6 +276,8 @@
 <body>
   <header class="lf-bar"><a href="index.html" class="lf-back" aria-label="メニュー">‹</a><div class="lf-t"><small>LIEN FORT</small><b>日報</b></div></header>
   <h2>日報</h2>
+  <div class="dtabs" id="dtabs"><button data-t="me" class="on">個人の日報</button><button data-t="close">催事の締め</button></div>
+  <div id="pMe">
   <div class="sub" id="day">読み込み中…</div>
   <label>名前</label><select id="name"><option value="">読み込み中…</option></select>
 
@@ -332,6 +342,33 @@
     <button class="send" id="send">日報を送る（LINE WORKSに流れます）</button>
     <div id="msg"></div>
     <div class="note">締切は22時。同じ日に送り直すと上書きして「修正」としてグループに流れます。</div>
+  </div>
+  </div>
+
+  <div id="pClose" class="hide">
+    <div class="sub">催事の今日の締め（会場ごと・1日1回）</div>
+    <div class="card">
+      <label style="margin-top:0">催事会場</label><select id="cVenue"></select>
+      <label>日付</label><input id="cDate" type="date">
+      <div class="cgrid">
+        <div><label>スタッフ数</label><input id="c-staff" type="number" inputmode="numeric" min="0"></div>
+        <div><label>キャッチ配布数</label><input id="c-dist" type="number" inputmode="numeric" min="0"></div>
+        <div><label>キャッチ成功数</label><input id="c-catch" type="number" inputmode="numeric" min="0"></div>
+        <div><label>抽選参加数</label><input id="c-lottery" type="number" inputmode="numeric" min="0"></div>
+        <div><label>着座_両面</label><input id="c-seatW" type="number" inputmode="numeric" min="0"></div>
+        <div><label>着座_片面</label><input id="c-seatS" type="number" inputmode="numeric" min="0"></div>
+        <div><label>戸建数</label><input id="c-house" type="number" inputmode="numeric" min="0"></div>
+      </div>
+      <div class="note" id="cCalc"></div>
+      <label>本日の活動メンバー（押して選ぶ）</label>
+      <div class="mem" id="cMem"></div>
+      <div class="memAdd"><input id="cMemNew" list="dlMem" placeholder="一覧にない人は名前を入れて「追加」"><button type="button" id="cMemAdd">追加</button></div>
+      <datalist id="dlMem"></datalist>
+      <div class="note" id="cMemCount"></div>
+    </div>
+    <button class="send" id="cSend">締めを送る（トークに流れます）</button>
+    <div id="cMsg"></div>
+    <div class="note">アポ獲得数（両面・片面）は、登録したお客様から自動で数えます。同じ日・会場で送り直すと上書きします。活動メンバーに入れた人は、日報と勉強課題を出す人になります。お客様の登録は「催事」の画面からです。</div>
   </div>
 
 <script>
@@ -519,6 +556,82 @@
       $('msg').style.color = '#d35400'; $('msg').textContent = 'エラー：' + e.message + '\n（書いた内容はこの画面に残っています。もう一度押してください）';
     }).submitDaily(D.name, f, BR);
   };
+
+  // ===== 催事の締め（2026-12-16。「催事」の画面の「今日の締め」と同じ。九州支社では出さない） =====
+  const CLOSE = ['staff', 'dist', 'catch', 'lottery', 'seatW', 'seatS', 'house'];
+  let S = null, mem = [], memKey = '', cBusy = false;
+  const cnum = k => $('c-' + k).value === '' ? '' : Number($('c-' + k).value);
+  const cSay = (t, c) => { $('cMsg').style.color = c || '#555'; $('cMsg').textContent = t; };
+  function tab(t) {
+    store('dTab', t);
+    document.querySelectorAll('#dtabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    $('pMe').classList.toggle('hide', t !== 'me'); $('pClose').classList.toggle('hide', t !== 'close');
+    if (t === 'close' && !S) closeLoad();
+  }
+  function closeLoad(after) {
+    cSay('読み込み中…');
+    google.script.run.withSuccessHandler(r => { S = r; cSay(after || '', '#27ae60'); closeInit(); })
+      .withFailureHandler(e => cSay('エラー：' + e.message, '#d35400')).saijiData();
+  }
+  function closeInit() {
+    const cur = $('cVenue').value || store('ap-venue') || '';
+    $('cVenue').innerHTML = '<option value="">選んでください</option>' + S.venues.map(v => '<option>' + esc(v) + '</option>').join('');
+    $('cVenue').value = S.venues.includes(cur) ? cur : '';
+    if (!$('cDate').value) $('cDate').value = S.today;
+    $('dlMem').innerHTML = (S.names || []).map(n => '<option value="' + esc(n) + '">').join('');
+    closeCalc(); memLoad();
+  }
+  function closeCalc() {
+    const d = cnum('dist'), c = cnum('catch'), w = cnum('seatW'), s = cnum('seatS');
+    $('cCalc').textContent = 'キャッチ失注数：' + (d === '' ? '-' : d - (c || 0)) + '　着座数：' + (w === '' && s === '' ? '-' : (w || 0) + (s || 0));
+  }
+  function memLoad() {
+    if (!S) return;
+    const k = $('cDate').value + '|' + $('cVenue').value;
+    if (k !== memKey) { memKey = k; mem = ((S.members || {})[k] || []).slice(); }
+    memRender();
+  }
+  function memRender() {
+    const all = [...new Set(mem.concat(S.appNames || [], S.names || []))].filter(Boolean).sort((a, b) => a.localeCompare(b, 'ja'));
+    $('cMem').innerHTML = all.map(n => '<button type="button" data-n="' + esc(n) + '"' + (mem.includes(n) ? ' class="on"' : '') + '>' + esc(n) + '</button>').join('');
+    $('cMemCount').textContent = mem.length ? '選んだ人：' + mem.length + '人' : 'まだ選んでいません（1人以上）';
+  }
+  function memAdd() {
+    const n = $('cMemNew').value.trim();
+    if (!n) return;
+    if (n.length > 40) { alert('名前が長すぎます'); return; }
+    if (!mem.includes(n)) mem.push(n);
+    $('cMemNew').value = '';
+    memRender();
+  }
+  function closeSend() {
+    if (cBusy || !S) return;
+    const it = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 8), venue: $('cVenue').value, date: $('cDate').value };
+    CLOSE.forEach(k => it[k] = cnum(k));
+    if (!it.venue || !it.date) { alert('催事会場と日付を入れてください'); return; }
+    if (CLOSE.some(k => it[k] === '' || it[k] < 0)) { alert('数字を全部入れてください（0 も入れられます）'); return; }
+    if (it.catch > it.dist) { alert('キャッチ成功数が配布数より多くなっています'); return; }
+    if (!mem.length) { alert('本日の活動メンバーを選んでください（1人以上）'); return; }
+    it.members = mem.slice();
+    if (!confirm(it.date + ' ' + it.venue + '\n配布 ' + it.dist + '・成功 ' + it.catch + '・着座 ' + (it.seatW + it.seatS) + '\n活動メンバー ' + mem.length + '人：' + mem.join('、') + '\nこの内容で送りますか？（トークに流れます）')) return;
+    store('ap-venue', it.venue);
+    cBusy = true; $('cSend').disabled = true; cSay('送信中…');
+    google.script.run.withSuccessHandler(r => {
+      cBusy = false; $('cSend').disabled = false;
+      if (r.errors && r.errors.length) { cSay(r.errors.join('\n'), '#d35400'); return; }
+      CLOSE.forEach(k => $('c-' + k).value = '');
+      memKey = '';
+      closeLoad('締めを送りました：' + it.date + ' ' + it.venue + (r.warn ? '（' + r.warn + '）' : ''));
+    }).withFailureHandler(e => { cBusy = false; $('cSend').disabled = false; cSay('エラー：' + e.message, '#d35400'); }).addNippo([it]);
+  }
+  document.querySelectorAll('#dtabs button').forEach(b => b.onclick = () => tab(b.dataset.t));
+  CLOSE.forEach(k => $('c-' + k).oninput = closeCalc);
+  $('cSend').onclick = closeSend;
+  $('cMem').onclick = e => { const b = e.target.closest('button'); if (!b) return; const n = b.dataset.n; mem = mem.includes(n) ? mem.filter(x => x !== n) : mem.concat(n); memRender(); };
+  $('cMemAdd').onclick = memAdd;
+  $('cMemNew').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); memAdd(); } };
+  ['cVenue', 'cDate'].forEach(id => $(id).addEventListener('change', memLoad));
+  if (BR === 'ky') $('dtabs').classList.add('hide'); else tab(store('dTab') === 'close' ? 'close' : 'me');
 
   load(store('dName' + BR) || '');
 </script>
