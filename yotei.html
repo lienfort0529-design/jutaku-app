@@ -805,7 +805,7 @@
     const off = dayOf(s).off, cl = $('fCl').value;
     $('fCl').innerHTML = '';
     $('fCl').add(new Option('未定', ''));
-    cfg.closers.filter(n => !off.includes(n) || n === cl).forEach(n => $('fCl').add(new Option(n + (off.includes(n) ? '（休み）' : ''), n)));
+    [...new Set(cfg.closers.concat(cl ? [cl] : []))].filter(n => !off.includes(n) || n === cl).forEach(n => $('fCl').add(new Option(n + (off.includes(n) ? '（休み）' : ''), n)));
     $('fCl').value = cl;
   }
 
