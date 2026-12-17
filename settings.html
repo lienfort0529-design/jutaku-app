@@ -758,7 +758,7 @@
       document.body.classList.add('busy');
       google.script.run.withSuccessHandler(res => {
         document.body.classList.remove('busy');
-        I = res; $('msg').textContent = '保存しました：' + me + '（' + ch.map(x => x.label).join('・') + '）';
+        I = res; store('setCache:input', JSON.stringify(res)); $('msg').textContent = '保存しました：' + me + '（' + ch.map(x => x.label).join('・') + '）';
         render();
       }).withFailureHandler(e => { document.body.classList.remove('busy'); alert(e.message); })
         .inputSave(store('jAdmin') || '', iSheet, me, ch);
@@ -775,7 +775,7 @@
     document.body.classList.add('busy');
     google.script.run.withSuccessHandler(r => {
       document.body.classList.remove('busy');
-      MB = r; $('msg').textContent = done + (r.fixed ? '（' + r.fixed.join('・') + '）' : '');
+      MB = r; store('setCache:member', JSON.stringify(r)); $('msg').textContent = done + (r.fixed ? '（' + r.fixed.join('・') + '）' : '');
       render();
     }).withFailureHandler(e => { document.body.classList.remove('busy'); alert(e.message); })[fn](store('jAdmin') || '', ...args);
   }
@@ -1008,11 +1008,22 @@
   // 入力・メンバーの画面：KPI の数字は読まず、管理者の合言葉があればその表だけ読む
   function modeLoad() {
     D = { admin: true }; // 入力・メンバーは管理者でなくても使える（2026-11-18〜）
-    const v = view;
-    if (v === 'input') I = null; else MB = null;
+    const v = view, key = 'setCache:' + v, WAIT = '最新を確認中…';
+    // 2026-12-17 前回の内容をすぐ出して、裏で最新を読む。届いた内容が同じなら画面はそのまま、違えば差し替える（入力中の欄があれば消さない）
+    let c = null;
+    try { c = JSON.parse(store(key) || 'null'); } catch (e) {}
+    if (v === 'input') I = c; else MB = c;
     render();
-    google.script.run.withSuccessHandler(r => { if (v === 'input') I = r; else MB = r; $('msg').textContent = ''; if (view === v) render(); })
-      .withFailureHandler(e => {
+    if (c) $('msg').textContent = WAIT;
+    google.script.run.withSuccessHandler(r => {
+      const txt = JSON.stringify(r), same = c && JSON.stringify(c) === txt;
+      store(key, txt);
+      if ($('msg').textContent === WAIT) $('msg').textContent = '';
+      if (same) return;
+      const typing = [...document.querySelectorAll('#view input')].some(i => i.dataset.old !== undefined && i.value.trim() !== String(i.dataset.old));
+      if (v === 'input') I = r; else MB = r;
+      if (view === v && !typing) render();
+    }).withFailureHandler(e => {
         $('msg').textContent = 'エラー: ' + e.message;
       })[v === 'input' ? 'inputData' : 'memberData'](store('jAdmin') || '');
   }
