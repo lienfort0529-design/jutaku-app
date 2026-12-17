@@ -811,7 +811,7 @@
       memberCall('memberAdd', [mTable, g, n], '足しました：' + n);
     };
     // 今のメンバー
-    const c = card('今のメンバー（' + T.names.filter(Boolean).length + '人）', '押すと名前を直す・来月から外す');
+    const c = card('今のメンバー（' + T.names.filter(Boolean).length + '人）', '押すと名前を直す・' + (groups.length > 1 ? '区分を変える・' : '') + '来月から外す');
     let last = null;
     T.names.forEach((n, j) => {
       if (!n) return;
@@ -820,11 +820,11 @@
       d.className = 'sl edit';
       d.innerHTML = '<div><b></b> ' + (o ? '<span class="st x">' + esc(o.month) + 'から外す</span>' : '') + '</div><div></div>';
       d.querySelector('b').textContent = n;
-      d.onclick = () => memberMenu(n, !!o);
+      d.onclick = () => memberMenu(n, !!o, T.groups[j], groups);
       c.appendChild(d);
     });
     $('view').appendChild(c);
-    $('view').insertAdjacentHTML('beforeend', '<div class="note">名前を直すと、今月の記録（叩きのログ・商談ログ・売上・商談予定）の名前も直ります。「来月から外す」は月替わりで来月の表から名前が消えます（今月の数字は残ります）。名前を直した人は、叩きカウンター・クローザー入力で名前を選び直してください</div>');
+    $('view').insertAdjacentHTML('beforeend', '<div class="note">名前を直すと、今月の記録（叩きのログ・商談ログ・売上・商談予定）の名前も直ります。「来月から外す」は月替わりで来月の表から名前が消えます（今月の数字は残ります）。名前を直した人は、叩きカウンター・クローザー入力で名前を選び直してください。「区分を変える」は今月の表で今すぐ列が移ります（その人の数字はそのまま、区分ごとの合計が変わります）</div>');
   }
   // 地域の振り分け：一人ずつ 関西・催事・関東・九州 を選ぶ。アプリの名前の選択肢がこの順で見出し付きになる
   function renderRegion() {
@@ -849,15 +849,48 @@
     });
     $('view').appendChild(c);
   }
-  function memberMenu(n, out) {
-    const a = prompt(n + ' さん\n1：名前を直す\n2：' + (out ? '来月から外すのをやめる' : '来月から外す') + '\n番号を入れてください');
-    if (a === '1') {
-      const nn = prompt('新しい名前（今月の記録の名前も直ります）', n);
-      if (nn && nn.trim() && nn.trim() !== n) memberCall('memberRename', [mTable, n, nn.trim()], '名前を直しました：' + n + ' → ' + nn.trim());
-    } else if (a === '2') {
-      if (out) memberCall('memberRemove', [mTable, n, false], n + ' さんを外すのをやめました');
-      else if (confirm(n + ' さんを来月の' + mTable + 'の表から外しますか？（今月はそのまま）')) memberCall('memberRemove', [mTable, n, true], n + ' さんは来月から外れます');
+  // 名前を押すと、下からボタンの並んだ画面が出る（2026-12-16：番号を打たずに押すだけ）
+  function memberMenu(n, out, g, groups) {
+    const old = document.getElementById('mSheet'); if (old) old.remove();
+    const bg = document.createElement('div');
+    bg.id = 'mSheet';
+    bg.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:50;display:flex;align-items:flex-end;justify-content:center';
+    const p = document.createElement('div');
+    p.style.cssText = 'background:#fff;color:#18202e;width:100%;max-width:520px;border-radius:16px 16px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom))';
+    const close = () => bg.remove();
+    bg.onclick = e => { if (e.target === bg) close(); };
+    const btn = (label, css, fn) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = 'min-height:46px;padding:10px 12px;font-size:15px;font-weight:600;border-radius:10px;' + css; b.onclick = fn; return b; };
+    p.innerHTML = '<div style="font-size:18px;font-weight:700"></div><div style="font-size:13px;color:#6b7486;margin-top:2px"></div>';
+    p.firstChild.textContent = n + ' さん';
+    p.children[1].textContent = mTable + 'の表' + (g ? '・今は「' + g + '」' : '');
+    if ((groups || []).length > 1) { // 区分：押すとすぐ変わる（今の区分は色つき）
+      p.insertAdjacentHTML('beforeend', '<div style="font-size:13px;font-weight:600;color:#4b5567;margin:16px 0 6px">区分</div>');
+      const row = document.createElement('div');
+      row.style.cssText = 'display:grid;grid-template-columns:repeat(' + groups.length + ',1fr);gap:8px';
+      groups.forEach(x => {
+        const on = x === g;
+        row.appendChild(btn(x, on ? 'border:1px solid #2a56a8;background:#2a56a8;color:#fff' : 'border:1px solid #b9c2d0;background:#fff;color:#18202e', () => {
+          if (on) return;
+          if (!confirm(n + ' さんを「' + g + '」から「' + x + '」に変えますか？\n今月の' + mTable + 'の表で、今すぐ列が移ります（数字はそのまま）')) return;
+          close(); memberCall('memberMove', [mTable, n, x], n + ' さんを「' + x + '」にしました');
+        }));
+      });
+      p.appendChild(row);
     }
+    const col = document.createElement('div');
+    col.style.cssText = 'display:grid;gap:8px;margin-top:16px';
+    col.appendChild(btn('名前を直す', 'border:1px solid #b9c2d0;background:#fff;color:#18202e', () => {
+      const nn = prompt('新しい名前（今月の記録の名前も直ります）', n);
+      if (nn && nn.trim() && nn.trim() !== n) { close(); memberCall('memberRename', [mTable, n, nn.trim()], '名前を直しました：' + n + ' → ' + nn.trim()); }
+    }));
+    col.appendChild(btn(out ? '来月から外すのをやめる' : '来月から外す', 'border:1px solid #c0392b;background:#fff;color:#c0392b', () => {
+      if (out) { close(); memberCall('memberRemove', [mTable, n, false], n + ' さんを外すのをやめました'); }
+      else if (confirm(n + ' さんを来月の' + mTable + 'の表から外しますか？（今月はそのまま）')) { close(); memberCall('memberRemove', [mTable, n, true], n + ' さんは来月から外れます'); }
+    }));
+    col.appendChild(btn('閉じる', 'border:0;background:#eef1f6;color:#4b5567', close));
+    p.appendChild(col);
+    bg.appendChild(p);
+    document.body.appendChild(bg);
   }
 
   // ===== KPI一覧（管理者） =====
