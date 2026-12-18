@@ -670,7 +670,7 @@
       const td = document.createElement('td'), list = data.appts.concat(data.shoho).filter(a => a.date === s && inReg(a)).sort((x, y) => ORD[band(x)] - ORD[band(y)] || byStart(x, y)); // 成約→突破→ほか→前確NG、同じなら時間順
       td.className = (parse(s).getMonth() !== d0.getMonth() ? 'out' : '') + (s === cfg.today ? ' today' : '');
       td.innerHTML = '<div class="n ' + wdClass(s) + '">' + parse(s).getDate() + '</div>';
-      const vis = list.length > 3 ? list.slice(0, 2) : list;
+      const vis = list.length > 3 ? list.slice(0, 3) : list; // 4件以上は上の3件＋他○件
       vis.forEach(a => {
         const e = document.createElement('div');
         e.className = 'e' + (a.kind === 'shoho' ? ' sh' : '');
