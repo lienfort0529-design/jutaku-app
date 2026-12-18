@@ -428,6 +428,10 @@
     }
     g.appendChild(ranking('クローザー 売上', D.closers.map(x => ({ name: x.name, v: x.sales })), yen));
     g.appendChild(ranking('クローザー 契約件数', D.closers.map(x => ({ name: x.name, v: x.count })), v => v + '件'));
+    { // アポ数の全員（フル・スポット・インターン・代理店をまとめた）。上に全員の合計（2026-12-19）
+      const all = D.apos.filter(x => x.name), sum = all.reduce((t, x) => t + (Number(x.a) || 0), 0);
+      g.appendChild(ranking('アポ数（全員）', all.map(x => ({ name: x.name, group: x.group, v: Number(x.a) || 0 })), v => v + '件', '今月・全員の合計 ' + sum + '件'));
+    }
     ['フル', 'スポット', 'インターン', '代理店'].forEach(gr => { // 代理店は 2026-12-19 から
       const l = D.apos.filter(x => x.group === gr);
       if (l.length) g.appendChild(ranking('アポ数（' + gr + '）', l.map(x => ({ name: x.name, v: x.a })), v => v + '件', '今月'));
