@@ -599,8 +599,8 @@
   function layout() {
     const top = $('bar').getBoundingClientRect().bottom;
     $('map').style.top = top + 'px';
-    $('showBtn').style.top = (top + 10) + 'px';
-    $('onBtn').style.top = (top + 54) + 'px';
+    $('showBtn').style.top = (top + 15) + 'px'; // 右の丸いボタンと高さをそろえる（2026-12-18）
+    $('onBtn').style.top = (top + 69) + 'px';
     $('onPanel').style.top = (top + 8) + 'px';
     $('meBtn').style.top = (top + 10) + 'px';
     $('layerBtn').style.top = (top + 64) + 'px';
