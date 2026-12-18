@@ -43,6 +43,19 @@
   .ghint { grid-column: 1 / -1; font-size: 12px; color: var(--sub); margin: 0 4px; }
   @media (min-width: 760px) { .goals { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; } }
   .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
+  /* 営業ツール（2026-12-19） */
+  .tool { margin-top: 18px; padding: 16px; border-radius: 20px; background: linear-gradient(135deg, #2a56a8, #1d3f82); box-shadow: var(--shadow); }
+  .toolMain { display: flex; align-items: center; gap: 14px; color: #fff !important; text-decoration: none; }
+  .toolMain i { flex: none; width: 46px; height: 46px; border-radius: 13px; background: rgba(255,255,255,.16); display: flex; align-items: center; justify-content: center; }
+  .tool svg { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; width: 24px; height: 24px; }
+  .toolMain .en { display: block; font-family: Oswald, "Arial Narrow", sans-serif; font-size: 10px; letter-spacing: .22em; color: #c9d8f7; }
+  .toolMain b { display: block; font-size: 19px; margin: 1px 0 2px; color: #fff; }
+  .toolMain small { color: #d6e2fa !important; font-size: 12px; }
+  .toolMain em { margin-left: auto; font-style: normal; font-size: 24px; color: #c9d8f7; }
+  .toolSub { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+  .toolSub a { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border-radius: 14px; background: rgba(255,255,255,.13);
+               color: #fff !important; text-decoration: none; font-size: 13px; font-weight: 700; }
+  .toolMain:active, .toolSub a:active { transform: scale(.97); }
   .rows { margin-top: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: var(--shadow); }
   a.app { display: flex; align-items: center; gap: 14px; padding: 15px 14px; background: var(--surface); color: var(--ink); text-decoration: none; }
   a.app:active { transform: scale(.98); }
@@ -291,18 +304,20 @@
     <p>HOUSING EQUIPMENT</p>
   </div>
   <div class="goals" id="goals"></div>
-  <div class="tiles">
-    <a class="app main" href="yotei.html"><i><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg></i>
-      <div><span class="en">SCHEDULE</span><b>商談予定</b><small>枠表・予定一覧・月カレンダー</small></div><em>›</em></a>
-    <!-- 営業マップは位置情報を使うので、ホーム画面版（GitHub）だけ -->
-    <a class="app" href="map.html"><i><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></i>
-      <div><span class="en">MAP</span><b>営業マップ</b><small>ピン・訪問履歴・みんなの現在地</small></div><em>›</em></a>
-    <a class="app" href="tataki.html"><i><svg viewBox="0 0 24 24"><path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M4 21h16"/><circle cx="14.5" cy="12.5" r="1"/></svg></i>
-      <div><span class="en">COUNTER</span><b>叩きカウンター</b><small>1軒ごとの結果</small></div><em>›</em></a>
-    <a class="app" href="kpi.html"><i><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></i>
-      <div><span class="en">KPI</span><b>KPI・ランキング</b><small>チームの目標・ランキング・自分の成績</small></div><em>›</em></a>
+  <!-- 営業ツール：地図・カウンター・商談予定を1つにまとめた（下のタブの画面 tabs.html。2026-12-19） -->
+  <div class="tool">
+    <a class="toolMain" href="tabs.html"><i><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/></svg></i>
+      <div><span class="en">SALES TOOLS</span><b>営業ツール</b><small>営業中に使う3つを1つの画面で</small></div><em>›</em></a>
+    <div class="toolSub">
+      <a href="tabs.html?t=map"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>地図</span></a>
+      <a href="tabs.html?t=tataki"><svg viewBox="0 0 24 24"><path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M4 21h16"/><circle cx="14.5" cy="12.5" r="1"/></svg><span>カウンター</span></a>
+      <a href="tabs.html?t=yotei"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>商談予定</span></a>
+    </div>
   </div>
   <div class="rows">
+    <!-- KPI は営業ツールをまとめたときに下の一覧へ（2026-12-19） -->
+    <a class="app" href="kpi.html"><i><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></i>
+      <div><span class="en">KPI</span><b>KPI・ランキング</b><small>チームの目標・ランキング・自分の成績</small></div><em>›</em></a>
     <a class="app" href="daily.html"><i><svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6z"/><path d="M9 10h6M9 14h6M9 18h3"/></svg></i>
       <div><span class="en">DAILY</span><b>日報</b><small>今日の結果・Check・明日のAct → LINE WORKS</small></div><em>›</em></a>
     <!-- 勉強課題（YouTube学習アウトプット。2026-12-16） -->
@@ -356,10 +371,6 @@
     if (!window.google || !google.script || !google.script.run) return;
     google.script.run.withSuccessHandler(function (r) { store('homeCache', JSON.stringify(r)); draw(r); }).withFailureHandler(function () {}).homeData();
   })();
-</script>
-<script>
-  // スマホの幅では、商談予定・カウンター・地図を下のタブの画面（tabs.html）で開く。パソコンは今まで通り（2026-12-18）
-  if (innerWidth < 1024) ['yotei', 'tataki', 'map'].forEach(t => document.querySelectorAll('a.app[href="' + t + '.html"]').forEach(a => a.href = 'tabs.html?t=' + t));
 </script>
 </body>
 </html>
