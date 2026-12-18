@@ -54,6 +54,20 @@
            pointer-events: none; font-size: 10px; color: #fff; text-shadow: 0 0 2px #000; }
   .gLogo img { height: 16px; }
   #layerBtn, #findBtn { font-size: 13px; font-weight: 600; color: #18202e; }
+  /* 2026-12-18：ピンの色の説明・自分の位置（向き）・追いかけ中の ◎ */
+  #legend { display: none; position: fixed; right: 66px; z-index: 6; max-height: 62vh; overflow: auto; padding: 8px 12px 8px 8px; border-radius: 12px;
+            background: #fff; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+  #legend.open { display: block; }
+  #legend div { display: flex; align-items: center; gap: 6px; padding: 1px 0; font-size: 13px; color: #18202e; white-space: nowrap; }
+  #legend .t { font-size: 12px; font-weight: 700; color: #5b6678; margin-bottom: 2px; }
+  #legend svg { flex: none; width: 18px; height: 24px; }
+  .meDot { position: relative; width: 80px; height: 80px; pointer-events: none; }
+  .meDot b { position: absolute; left: 31px; top: 31px; width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%; background: #2a56a8;
+             border: 3px solid #fff; box-shadow: 0 0 4px rgba(0,0,0,.45); }
+  .meDot .cone { display: none; position: absolute; inset: 0; border-radius: 50%;
+                 background: conic-gradient(from -28deg, rgba(42,86,168,.75) 0deg 56deg, transparent 56deg 360deg);
+                 -webkit-mask: radial-gradient(closest-side, #000 45%, transparent 100%); mask: radial-gradient(closest-side, #000 45%, transparent 100%); }
+  #meBtn.on, #meBtn.on * { background: #2a56a8 !important; color: #fff !important; border-color: #2a56a8 !important; }
   /* 検索 */
   .find { display: none; position: fixed; left: 10px; right: 10px; z-index: 15; background: #fff; border-radius: 14px; padding: 10px;
           box-shadow: 0 4px 16px rgba(24,32,46,.22); }
@@ -364,7 +378,8 @@
   <div class="gLogo" id="gLogo" style="display:none"><img src="https://maps.gstatic.com/mapfiles/api-3/images/google_white5_hdpi.png" alt="Google"><span id="gCopy"></span></div>
   <button class="showBtn" id="showBtn">表示</button>
   <button class="fab" id="meBtn" aria-label="現在地へ">◎</button>
-  <button class="fab" id="layerBtn">写真</button>
+  <button class="fab" id="layerBtn" aria-label="ピンの色の説明">色</button>
+  <div id="legend"></div>
   <button class="fab" id="findBtn">検索</button>
   <div class="panel" id="panel">
     <div class="state" id="state"><i></i><span id="stateText">読み込み中…</span></div>
@@ -456,7 +471,8 @@
       <text x="15" y="19" text-anchor="middle" font-size="${mk.length > 1 ? 11 : 13}" font-weight="700" font-family="Hiragino Sans, sans-serif"
       fill="${light ? '#18202e' : '#fff'}">${mk}</text></svg>`;
   }
-  const pinIcon = (st, wait) => L.divIcon({ className: '', html: pinSvg(st, wait), iconSize: [30, 40], iconAnchor: [15, 39] });
+  const ICONS = {}; // 同じ見た目のピンは使い回す（2026-12-18）
+  const pinIcon = (st, wait) => ICONS[st + (wait ? ':w' : '')] || (ICONS[st + (wait ? ':w' : '')] = L.divIcon({ className: '', html: pinSvg(st, wait), iconSize: [30, 40], iconAnchor: [15, 39] }));
   const tagBtn = s => `<button style="background:${COLORS[s] || '#9ca3af'}" class="${LIGHT.includes(s) ? 'light' : ''}">${s}</button>`;
   const SEND_MS = 60000;
 
@@ -487,7 +503,10 @@
   let placing = false; // 「地図に置く」：地図を押した場所に未訪問ピンを置く（前日に回るエリアを決めるとき）
 
   // ===== 地図（国土地理院の淡色地図と航空写真。無料・会社での利用も可）。右上のボタンで切り替え、スマホが覚える =====
-  const map = L.map('map', { zoomControl: false, attributionControl: true, maxZoom: 21 }) // 拡大の上限を先に決める（写真の準備中でもピンのまとめ表示が動くように）.setView([35.68, 139.76], 15);
+  const map = L.map('map', { zoomControl: false, attributionControl: true, maxZoom: 21 }); // 拡大の上限を先に決める（写真の準備中でもピンのまとめ表示が動くように）
+  // 開いた直後は前に見ていた場所を出す（前は場所が決まらず、現在地が取れるまで地図が出なかった。2026-12-18）
+  { const v = store.get('mView', null); map.setView(v ? [v.lat, v.lng] : [35.68, 139.76], v ? v.z : 15); }
+  map.on('moveend', () => { const c = map.getCenter(); store.set('mView', { lat: c.lat, lng: c.lng, z: map.getZoom() }); });
   const gsi = '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">国土地理院</a>';
   // 写真は Google の衛星写真（Map Tiles API。キーは lienfort0529-design.github.io だけで使えるように制限してある）。
   // 使えないとき（キーの問題・電波など）は国土地理院の航空写真に切り替える
@@ -536,7 +555,7 @@
   }
   map.on('moveend', gCopyright);
 
-  let layer = store.get('mLayer', 'map') === 'photo' ? 'photo' : 'map';
+  let layer = 'photo'; // 写真の地図だけ（普通の地図はなくした。2026-12-18）
   async function setLayer(k) {
     layers[layer].remove();
     layer = k; store.set('mLayer', k);
@@ -544,17 +563,55 @@
       try { layers.photo = await googlePhoto(); } catch (e) { layers.photo = gsiPhoto; }
     }
     if (layer === k) layers[k].addTo(map);
-    $('layerBtn').textContent = k === 'photo' ? '地図' : '写真';
     gCopyright();
   }
-  $('layerBtn').onclick = () => setLayer(layer === 'photo' ? 'map' : 'photo');
+  // ピンの色の説明（右の「色」ボタン。押すと出る・もう1回押すか説明を押すと消える。2026-12-18）
+  $('layerBtn').onclick = () => {
+    const el = $('legend');
+    if (!el.classList.contains('open')) el.innerHTML = '<div class="t">ピンの色</div>' + statuses.map(s => `<div>${pinSvg(s)}<span>${esc(s)}</span></div>`).join('') +
+      '<div>' + pinSvg('新規', true) + '<span>点線＝まだ送っていない</span></div>';
+    el.classList.toggle('open');
+  };
+  $('legend').onclick = () => $('legend').classList.remove('open');
   setLayer(layer);
   // ピンは縮小すると件数の丸にまとめる（数千本でも軽く動くように）
-  const pinLayer = L.markerClusterGroup({ chunkedLoading: true, maxClusterRadius: 50, disableClusteringAtZoom: 17, showCoverageOnHover: false }).addTo(map);
+  // 2026-12-18：大きく拡大しても、ほとんど重なるピンだけは丸にまとめ、いちばん拡大して押すと周りに広げて選べる
+  const pinLayer = L.markerClusterGroup({ chunkedLoading: true, maxClusterRadius: z => z >= 17 ? 14 : 50, spiderfyOnMaxZoom: true,
+    showCoverageOnHover: false, removeOutsideVisibleBounds: true }).addTo(map);
   const peopleLayer = L.layerGroup().addTo(map);
-  const meDot = L.circleMarker([0, 0], { radius: 8, color: '#fff', weight: 3, fillColor: '#2a56a8', fillOpacity: 1 });
+  // 自分の位置：青い点＋向いている方向の扇形（2026-12-18）
+  const meDot = L.marker([0, 0], { interactive: false, keyboard: false, zIndexOffset: 5000,
+    icon: L.divIcon({ className: '', iconSize: [80, 80], iconAnchor: [40, 40], html: '<div class="meDot"><i class="cone"></i><b></b></div>' }) });
   const meAcc = L.circle([0, 0], { radius: 1, color: '#2a56a8', weight: 1, fillOpacity: .1 });
-  map.on('dragstart', () => { follow = false; });
+  map.on('dragstart', () => setFollow(false));
+  // 現在地を追いかけているかを ◎ の色で出す（青＝追いかけ中。地図を動かすと止まる。2026-12-18）
+  function setFollow(v) { follow = v; $('meBtn').classList.toggle('on', !!(v && pos)); $('meBtn').setAttribute('aria-label', v && pos ? '現在地を追いかけ中' : '現在地へ'); }
+  // 向いている方向：スマホの方位（iPhone は ◎ を押したときに許可を聞く）。取れないときは歩いている向き
+  let heading = null, oriOn = false, oriT = 0;
+  function setHeading(h) {
+    if (h == null || isNaN(h)) return;
+    heading = h;
+    const c = meDot.getElement && meDot.getElement() && meDot.getElement().querySelector('.cone');
+    if (c) { c.style.display = 'block'; c.style.transform = 'rotate(' + Math.round(h) + 'deg)'; }
+  }
+  function onOri(e) {
+    const h = e.webkitCompassHeading != null ? e.webkitCompassHeading : e.absolute && e.alpha != null ? 360 - e.alpha : null;
+    if (h == null) return;
+    oriOn = true;
+    if (!oriT) oriT = requestAnimationFrame(() => { oriT = 0; setHeading(h); });
+  }
+  let oriListen = false;
+  function startCompass(ask) {
+    if (oriListen) return;
+    const go = () => { if (oriListen) return; oriListen = true; store.set('mCompass', true);
+      window.addEventListener('ondeviceorientationabsolute' in window ? 'deviceorientationabsolute' : 'deviceorientation', onOri); };
+    const D = window.DeviceOrientationEvent;
+    if (D && typeof D.requestPermission === 'function') { if (ask) D.requestPermission().then(r => { if (r === 'granted') go(); }).catch(() => {}); }
+    else if (D) go();
+  }
+  startCompass(false);
+  // iPhone で前に許可した人は、最初に画面を触ったときに方位を使い始める（聞き直しは出ない）
+  if (store.get('mCompass', false)) document.addEventListener('click', () => startCompass(true), { once: true, capture: true });
 
   function layout() {
     const top = $('bar').getBoundingClientRect().bottom;
@@ -562,6 +619,7 @@
     $('showBtn').style.top = (top + 10) + 'px';
     $('meBtn').style.top = (top + 10) + 'px';
     $('layerBtn').style.top = (top + 64) + 'px';
+    $('legend').style.top = (top + 64) + 'px';
     $('findBtn').style.top = (top + 118) + 'px';
     $('find').style.top = (top + 8) + 'px';
   }
@@ -609,13 +667,15 @@
       pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
       meDot.setLatLng([pos.lat, pos.lng]).addTo(map);
       meAcc.setLatLng([pos.lat, pos.lng]).setRadius(pos.acc).addTo(map);
-      if (first || follow) map.setView([pos.lat, pos.lng], first ? 16 : map.getZoom());
+      if (first || follow) map.setView([pos.lat, pos.lng], first ? Math.max(16, map.getZoom()) : map.getZoom());
+      if (heading == null || !oriOn) { if (p.coords.heading != null && p.coords.speed > 1) setHeading(p.coords.heading); else setHeading(heading); } // 歩いているときは進む向き
+      setFollow(follow);
       if (on && Date.now() - lastSent >= SEND_MS) tick();
       setState();
     }, e => setState(e.code === 1 ? '位置情報が許可されていません（設定 → Safari（またはChrome）→ 位置情報 → 許可）' : '位置を取得できません'),
     { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
   }
-  $('meBtn').onclick = () => { follow = true; if (pos) map.setView([pos.lat, pos.lng], Math.max(map.getZoom(), 16)); };
+  $('meBtn').onclick = () => { startCompass(true); setFollow(true); if (pos) map.setView([pos.lat, pos.lng], Math.max(map.getZoom(), 16)); };
 
   // ===== 1分ごと：位置を送って、ピンとみんなの位置をもらう =====
   function tick() {
@@ -700,19 +760,28 @@
     drawPins();
   }
 
+  // 描いてあるピンは覚えておき、変わった分だけ入れ替える（前は毎回全部描き直していた。2026-12-18）
+  const drawn = new Map(); // キー → { sig, m, pin }
   function drawPins() {
-    pinLayer.clearLayers();
     const waiting = queue.filter(q => q.fn === 'mAddPin').map(q => Object.assign({ wait: true, by: q.arg.name, count: q.arg.plan ? 0 : 1 }, q.arg));
     const gone = queue.filter(q => q.fn === 'mDeletePin').map(q => q.arg.id || q.arg);
     const all = pins.concat(waiting).filter(p => !gone.includes(p.id));
-    const marks = [];
+    const keep = new Map(), add = [];
     all.forEach(p => {
       const st = latestStatus(p);
       if (!visible(p, st)) return;
-      marks.push(L.marker([p.lat, p.lng], { icon: pinIcon(st, p.wait) }).on('click', () => openView(p)));
+      const k = String(p.id || p.lat + ',' + p.lng), sig = st + '|' + (p.wait ? 1 : 0) + '|' + p.lat + ',' + p.lng;
+      if (keep.has(k)) return;
+      let d = drawn.get(k);
+      if (d && d.sig === sig) { d.pin = p; drawn.delete(k); keep.set(k, d); return; }
+      const nd = { sig: sig, pin: p, m: L.marker([p.lat, p.lng], { icon: pinIcon(st, p.wait) }) };
+      nd.m.on('click', () => openView(nd.pin));
+      keep.set(k, nd); add.push(nd.m);
     });
-    pinLayer.addLayers(marks);
-    const n = marks.length;
+    pinLayer.removeLayers([...drawn.values()].map(d => d.m));
+    drawn.clear(); keep.forEach((d, k) => drawn.set(k, d));
+    pinLayer.addLayers(add);
+    const n = keep.size;
     showLabel = filtered() ? `絞り込み中 ${n}/${all.length} ▾` : `表示 ${all.length}件 ▾`;
     drawShowBtn();
     $('showBtn').classList.toggle('on', filtered());
@@ -803,7 +872,7 @@
     placing = !placing;
     $('placeBtn').textContent = placing ? '置き終わる' : '地図に置く';
     $('placeBtn').classList.toggle('on', placing);
-    follow = false;
+    setFollow(false);
     setState();
   };
   map.on('click', e => {
@@ -991,7 +1060,7 @@
         html: `<div class="found"><b>${esc(x.name)}</b><i></i></div>` }) }).bindPopup(foundPopup(x)).addTo(foundLayer);
     });
     if (!list.length) return;
-    follow = false;
+    setFollow(false);
     map.fitBounds(L.latLngBounds(list.map(x => [x.lat, x.lng])), { padding: [40, 40], maxZoom: 16 });
     $('findList').classList.add('hide');
     $('findNote').innerHTML = `${list.length}件を地図に表示中<button id="listBtn">一覧を見る</button>`;
@@ -1096,7 +1165,7 @@
 
   // 座標・Googleマップのリンクの場所（1か所）
   function goSpot(lat, lng, name) {
-    follow = false;
+    setFollow(false);
     if (spot) spot.remove();
     foundLayer.clearLayers(); convShow = null; convLayer.clearLayers();
     spot = L.marker([lat, lng], { icon: L.divIcon({ className: '', html: '<div class="spot"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }), zIndexOffset: 2000 })
