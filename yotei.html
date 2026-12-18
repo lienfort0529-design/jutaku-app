@@ -1221,10 +1221,12 @@
     const q = new URLSearchParams(location.search);
     if (q.get('ky') === '1') {
       try { history.replaceState(null, '', location.pathname + location.search.replace(/[?&](ky|ap)=[^&]*/g, '').replace(/^&/, '?')); } catch (e) {}
-      openForm(null, cfg.today, '');
+      const now = new Date(), today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0'); // 覚えていた設定の日付は古いことがある
+      openForm(null, today, '');
       $('fTime').selectedIndex = 0; fillStart();
       $('fArea').value = '九州';
-      if (q.get('ap')) setAp('fAp', 'fApOther', q.get('ap'));
+      const ap = (q.get('ap') || '').replace(/\s/g, ''), hit = [...$('fAp').options].find(o => o.value.replace(/\s/g, '') === ap); // 空白のちがいは見ない
+      if (ap) setAp('fAp', 'fApOther', hit ? hit.value : q.get('ap'));
       showDetail();
     }
   }).withFailureHandler(e => { setBusy(false); $('msg').textContent = 'エラー: ' + e.message; }).yConfig(...(/[?&]agent=1/.test(location.search) ? [1] : [])); // 代理店はスマホに覚える場所を分ける
