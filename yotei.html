@@ -1242,12 +1242,12 @@
     show(v);
     // 叩きカウンターから（九州の人がアポを押したとき）：九州の枠の予定の入力を開く（2026-12-18）
     const q = new URLSearchParams(location.search);
-    if (q.get('ky') === '1') {
-      try { history.replaceState(null, '', location.pathname + location.search.replace(/[?&](ky|ap)=[^&]*/g, '').replace(/^&/, '?')); } catch (e) {}
+    if (q.get('ky') === '1' || q.get('new') === '1') { // new=1：本社の人の両面アポ（枠は自分で選ぶ）
+      try { history.replaceState(null, '', location.pathname + location.search.replace(/[?&](ky|new|ap)=[^&]*/g, '').replace(/^&/, '?')); } catch (e) {}
       const now = new Date(), today = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-' + String(now.getDate()).padStart(2, '0'); // 覚えていた設定の日付は古いことがある
       openForm(null, today, '');
       $('fTime').selectedIndex = 0; fillStart();
-      $('fArea').value = '九州';
+      if (q.get('ky') === '1') $('fArea').value = '九州';
       const ap = (q.get('ap') || '').replace(/\s/g, ''), hit = [...$('fAp').options].find(o => o.value.replace(/\s/g, '') === ap); // 空白のちがいは見ない
       if (ap) setAp('fAp', 'fApOther', hit ? hit.value : q.get('ap'));
       showDetail();
