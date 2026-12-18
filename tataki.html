@@ -408,6 +408,20 @@
     setBusy(true, '記録中…');
     setTimeout(() => setBusy(false), 500);
     flush();
+    if (APOS.includes(result) && REGION[name] === '九州') kyYotei(name); // 九州の人のアポ：商談予定に入れるか聞く（2026-12-18）
+  }
+  // 九州の人がアポを押したら、商談予定（九州の枠）の入力を開く。記録を送り終えてから移る（送れなければスマホに残り、次に開いたときに送る）
+  let REGION = {};
+  try { REGION = JSON.parse(localStorage.getItem('lfRegions') || '{}') || {}; } catch (e) {}
+  google.script.run.withSuccessHandler(r => { REGION = r || {}; try { localStorage.setItem('lfRegions', JSON.stringify(REGION)); } catch (e) {} }).withFailureHandler(() => {}).lfRegions();
+  function kyYotei(name) {
+    setTimeout(() => {
+      if (!confirm('アポおめでとうございます！\n商談予定に入れますか？\n（「キャンセル」であとで入れる）')) return;
+      const YURL = 'yotei.html', go = () => { location.href = YURL + (YURL.includes('?') ? '&' : '?') + 'ky=1&ap=' + encodeURIComponent(name); };
+      let n = 0;
+      const wait = () => { if (!queue.length || ++n > 20) go(); else setTimeout(wait, 250); };
+      wait();
+    }, 600);
   }
 
   // 未送信をまとめて送る。送れた分だけ消す（同じ記録は二重に入らない）
