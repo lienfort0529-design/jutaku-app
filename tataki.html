@@ -216,6 +216,7 @@
     }
     // 地図の画面は全面を地図に使うので左メニューを出さない
     if (document.getElementById('map')) return;
+    if (/[?&](agent|tab)=1/.test(location.search)) return; // 下のタブの中（代理店・本社のタブの画面。2026-12-18）
     var gh = /github\.io$/.test(location.hostname);
     var a0 = document.querySelector('a.lf-back, a[href*="?page="]');
     var base = a0 ? a0.href.split('?')[0] : '';
@@ -415,7 +416,10 @@
   // 九州の人がアポを押したら、商談予定（九州の枠）の入力を開く。記録を送り終えてから移る（送れなければスマホに残り、次に開いたときに送る）
   let REGION = {};
   try { REGION = JSON.parse(localStorage.getItem('lfRegions') || '{}') || {}; } catch (e) {}
-  google.script.run.withSuccessHandler(r => { REGION = r || {}; try { localStorage.setItem('lfRegions', JSON.stringify(REGION)); } catch (e) {} }).withFailureHandler(() => {}).lfRegions();
+  // 代理店（tataki.html?agent=1。代理店の画面の下のタブから開く。2026-12-18）：記録は本社とは別のシート。地域・九州の自動入力はなし
+  const AG = /[?&]agent=1/.test(location.search);
+  if (AG) { const bk = document.querySelector('.lf-back'); if (bk) bk.remove(); }
+  if (!AG) google.script.run.withSuccessHandler(r => { REGION = r || {}; try { localStorage.setItem('lfRegions', JSON.stringify(REGION)); } catch (e) {} }).withFailureHandler(() => {}).lfRegions();
   function kyAuto(name) {
     google.script.run.withSuccessHandler(() => { $('msg').textContent = '商談予定（九州・今日）に入れました。お客様名などは商談予定の「編集」で'; })
       .withFailureHandler(e => { $('msg').textContent = '商談予定に入れられませんでした：' + e.message; }).yKyAuto(name);
@@ -423,7 +427,10 @@
   function kyYotei(name, ky) {
     setTimeout(() => {
       if (!confirm('アポおめでとうございます！\n商談予定に入れますか？\n（「キャンセル」であとで入れる）')) return;
-      const YURL = 'yotei.html', go = () => { location.href = YURL + (YURL.includes('?') ? '&' : '?') + (ky ? 'ky=1' : 'new=1') + '&ap=' + encodeURIComponent(name); };
+      // 下のタブの中（本社 tabs.html・代理店 dairiten.html）なら、商談予定のタブに切り替えて入力を開く（2026-12-18）
+      const tab = window.parent !== window && window.parent.lfTab;
+      const YURL = 'yotei.html' + (AG ? '?agent=1' : tab ? '?tab=1' : ''), url = () => YURL + (YURL.includes('?') ? '&' : '?') + (ky ? 'ky=1' : 'new=1') + '&ap=' + encodeURIComponent(name);
+      const go = () => { if (tab) window.parent.lfTab('yotei', url()); else location.href = url(); };
       let n = 0;
       const wait = () => { if (!queue.length || ++n > 20) go(); else setTimeout(wait, 250); };
       wait();
@@ -495,7 +502,7 @@
     try { const saved = localStorage.getItem('tName'); if (saved) $('name').value = saved; } catch (e) {}
     loadToday();
     flush();
-  }).tConfig();
+  }).tConfig(...(AG ? [1] : [])); // 代理店はスマホに覚える場所を分ける
 
   $('name').onchange = () => {
     try { localStorage.setItem('tName', $('name').value); } catch (e) {}

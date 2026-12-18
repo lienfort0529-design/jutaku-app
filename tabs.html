@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="住宅設備">
+<meta name="theme-color" content="#18202e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>商談予定・カウンター・地図</title>
+<!--
+  本社のスマホ用：下のタブで「商談予定」「カウンター」「地図」をすぐ切り替える（2026-12-18）。
+  3つの画面をそれぞれ ?tab=1 で重ねて出す。最初に押したときに読み、切り替えても消さない（入力の途中・地図の位置がそのまま）。
+  中の画面の「‹」（メニューへ）は画面ごとの <base target="_top"> でこの画面ごと移る。
+  メニュー（index.html）はスマホの幅のとき、この3つのボタンをここ（tabs.html?t=…）に向ける。
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: #111824; overflow: hidden; }
+  iframe { display: none; position: fixed; left: 0; right: 0; top: 0; width: 100%; height: calc(100% - 56px - env(safe-area-inset-bottom)); border: 0; background: #fff; }
+  #tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; display: flex; height: calc(56px + env(safe-area-inset-bottom));
+          padding-bottom: env(safe-area-inset-bottom); background: #111824; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif; }
+  #tabs button { flex: 1; border: 0; background: none; color: #8a97ad; font-size: 15px; font-weight: 700; }
+  #tabs button.on { color: #fff; box-shadow: inset 0 3px 0 #4f86f7; }
+</style>
+</head>
+<body>
+<nav id="tabs"><button data-t="yotei">商談予定</button><button data-t="tataki">カウンター</button><button data-t="map">地図</button></nav>
+<script>
+  const SRC = { yotei: 'yotei.html?tab=1', tataki: 'tataki.html?tab=1', map: 'map.html?tab=1' };
+  const TITLE = { yotei: '商談予定', tataki: 'カウンター', map: '営業マップ' };
+  const tb = document.getElementById('tabs'), fr = {};
+  // url を渡すとその画面を読み直す（カウンターでアポ → 商談予定の入力）
+  window.lfTab = (t, url) => {
+    if (!SRC[t]) t = 'yotei';
+    [...tb.children].forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    if (!fr[t]) { fr[t] = document.createElement('iframe'); fr[t].title = TITLE[t]; document.body.appendChild(fr[t]); fr[t].src = url || SRC[t]; }
+    else if (url) fr[t].src = url;
+    Object.keys(fr).forEach(k => fr[k].style.display = k === t ? 'block' : 'none');
+    document.title = TITLE[t];
+    try { history.replaceState(null, '', '?t=' + t); localStorage.setItem('lfTab', t); } catch (e) {}
+  };
+  tb.onclick = e => { const t = e.target.dataset && e.target.dataset.t; if (t) lfTab(t); };
+  let first = new URLSearchParams(location.search).get('t');
+  try { first = first || localStorage.getItem('lfTab'); } catch (e) {}
+  lfTab(first || 'yotei');
+</script>
+</body>
+</html>

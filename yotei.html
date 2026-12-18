@@ -300,7 +300,7 @@
     }
     // 地図の画面は全面を地図に使うので左メニューを出さない
     if (document.getElementById('map')) return;
-    if (/[?&]agent=1/.test(location.search)) return; // 代理店の画面の中の商談予定（2026-12-16）
+    if (/[?&](agent|tab)=1/.test(location.search)) return; // 下のタブの中（代理店 2026-12-16・本社のタブの画面 2026-12-18）
     var gh = /github\.io$/.test(location.hostname);
     var a0 = document.querySelector('a.lf-back, a[href*="?page="]');
     var base = a0 ? a0.href.split('?')[0] : '';

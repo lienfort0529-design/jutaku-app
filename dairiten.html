@@ -29,7 +29,7 @@
             padding-bottom: env(safe-area-inset-bottom); background: #111824; box-sizing: border-box; }
   #agTabs button { flex: 1; border: 0; background: none; color: #8a97ad; font-size: 15px; font-weight: 700; }
   #agTabs button.on { color: #fff; box-shadow: inset 0 3px 0 #4f86f7; }
-  #agYotei { display: none; position: fixed; left: 0; right: 0; top: 0; width: 100%; height: calc(100% - 56px - env(safe-area-inset-bottom)); border: 0; z-index: 8; background: #fff; }
+  #agYotei, #agTataki { display: none; position: fixed; left: 0; right: 0; top: 0; width: 100%; height: calc(100% - 56px - env(safe-area-inset-bottom)); border: 0; z-index: 8; background: #fff; }
   body.ag #map { bottom: calc(56px + env(safe-area-inset-bottom)); }
   body.ag .panel, body.ag .fab, body.ag .gLogo, body.ag .showBtn { margin-bottom: 56px; }
   .who { margin-left: auto; padding: 7px 12px; border: 1px solid rgba(255,255,255,.3); border-radius: 8px; background: none; color: #fff; font-size: 14px; }
@@ -462,21 +462,24 @@
 
   const AGENT = 'agent' === 'agent'; // 代理店用（dairiten.html）：地図だけ。メニューへ戻らない・名前は一覧から選ぶ
   if (AGENT) { document.querySelector('.lf-back').remove(); document.querySelectorAll('#who .free').forEach(e => e.remove()); }
-  // 代理店：下に「地図」「商談予定」のタブ。商談予定は yotei.html?agent=1 を重ねて出す（最初に押したときに読む。2026-12-16）
+  // 代理店：下に「商談予定」「カウンター」「地図」のタブ。商談予定・カウンターは yotei.html?agent=1・tataki.html?agent=1 を重ねて出す
+  // （最初に押したときに読み、切り替えても消さない。2026-12-16、カウンターは 2026-12-18）
   if (AGENT) {
     document.body.classList.add('ag');
-    const tb = document.createElement('nav');
+    const tb = document.createElement('nav'), fr = {}, SRC = { yotei: 'yotei.html?agent=1', tataki: 'tataki.html?agent=1' };
     tb.id = 'agTabs';
-    tb.innerHTML = '<button class="on" data-t="map">地図</button><button data-t="yotei">商談予定</button>';
+    tb.innerHTML = '<button data-t="yotei">商談予定</button><button data-t="tataki">カウンター</button><button class="on" data-t="map">地図</button>';
     document.body.appendChild(tb);
-    let fr = null;
-    tb.onclick = e => {
-      const t = e.target.dataset && e.target.dataset.t;
-      if (!t) return;
-      [...tb.children].forEach(b => b.classList.toggle('on', b === e.target));
-      if (t === 'yotei' && !fr) { fr = document.createElement('iframe'); fr.id = 'agYotei'; fr.title = '商談予定'; fr.src = 'yotei.html' + '?agent=1'; document.body.appendChild(fr); }
-      if (fr) fr.style.display = t === 'yotei' ? 'block' : 'none';
+    // url を渡すとその画面を読み直す（カウンターでアポ → 商談予定の入力）
+    window.lfTab = (t, url) => {
+      [...tb.children].forEach(b => b.classList.toggle('on', b.dataset.t === t));
+      if (SRC[t] && (!fr[t] || url)) {
+        if (!fr[t]) { fr[t] = document.createElement('iframe'); fr[t].id = t === 'yotei' ? 'agYotei' : 'agTataki'; fr[t].title = t === 'yotei' ? '商談予定' : 'カウンター'; document.body.appendChild(fr[t]); }
+        fr[t].src = url || SRC[t];
+      }
+      Object.keys(fr).forEach(k => fr[k].style.display = k === t ? 'block' : 'none');
     };
+    tb.onclick = e => { const t = e.target.dataset && e.target.dataset.t; if (t) lfTab(t); };
   }
   let me = store.get(AGENT ? 'mNameAg' : 'mName', ''), on = false, pos = null, ver = '', pins = [], statuses = Object.keys(COLORS);
   let queue = store.get('mQueue', []), lastSent = 0, wake = null, follow = true;

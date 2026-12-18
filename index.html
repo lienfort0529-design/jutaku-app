@@ -357,5 +357,9 @@
     google.script.run.withSuccessHandler(function (r) { store('homeCache', JSON.stringify(r)); draw(r); }).withFailureHandler(function () {}).homeData();
   })();
 </script>
+<script>
+  // スマホの幅では、商談予定・カウンター・地図を下のタブの画面（tabs.html）で開く。パソコンは今まで通り（2026-12-18）
+  if (innerWidth < 1024) ['yotei', 'tataki', 'map'].forEach(t => document.querySelectorAll('a.app[href="' + t + '.html"]').forEach(a => a.href = 'tabs.html?t=' + t));
+</script>
 </body>
 </html>
