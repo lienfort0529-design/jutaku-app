@@ -657,6 +657,7 @@
     body.innerHTML = '<tr>' + WD.map((w, i) => '<th class="' + ({ 0: 'sun', 6: 'sat' }[i] || '') + '">' + w + '</th>').join('') + '</tr>';
     let tr;
     const band = a => a.result === '成約' ? 'won' : pcState(a) === 'ng' ? 'ng' : pcState(a) === 'done' ? 'ok' : '';
+    const ORD = { won: 0, ok: 1, '': 2, ng: 3 };
     const sum = { ng: 0, ok: 0, won: 0 };
     data.appts.filter(a => inReg(a) && parse(a.date).getMonth() === d0.getMonth() && parse(a.date).getFullYear() === d0.getFullYear()).forEach(a => {
       const st = pcState(a);
@@ -666,7 +667,7 @@
     $('monthSum').innerHTML = '<span style="background:rgba(127,127,127,.18)">前確NG ' + sum.ng + '</span><span style="background:rgba(39,174,96,.16)">突破 ' + sum.ok + '</span><span style="background:rgba(230,180,20,.28)">成約 ' + sum.won + '</span>';
     for (let s = from; s <= to; s = addDays(s, 1)) {
       if (parse(s).getDay() === 0) { tr = document.createElement('tr'); body.appendChild(tr); }
-      const td = document.createElement('td'), list = data.appts.concat(data.shoho).filter(a => a.date === s && inReg(a)).sort(byStart);
+      const td = document.createElement('td'), list = data.appts.concat(data.shoho).filter(a => a.date === s && inReg(a)).sort((x, y) => ORD[band(x)] - ORD[band(y)] || byStart(x, y)); // 成約→突破→ほか→前確NG、同じなら時間順
       td.className = (parse(s).getMonth() !== d0.getMonth() ? 'out' : '') + (s === cfg.today ? ' today' : '');
       td.innerHTML = '<div class="n ' + wdClass(s) + '">' + parse(s).getDate() + '</div>';
       const vis = list.length > 3 ? list.slice(0, 2) : list;
