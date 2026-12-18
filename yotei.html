@@ -92,6 +92,13 @@
   .mon .e { white-space: nowrap; overflow: hidden; text-overflow: clip; line-height: 1.35; letter-spacing: -.3px; }
   .mon .e b { font-weight: 600; color: #555; }
   .mon .more { color: #888; }
+  /* 月で見分ける帯（2026-12-18）：前確NG＝灰色＋取り消し線、前確突破＝緑、成約＝金色＋「成」 */
+  .mon .e.bNg { background: rgba(127,127,127,.18); color: #999 !important; text-decoration: line-through; border-radius: 3px; }
+  .mon .e.bOk { background: rgba(39,174,96,.16); box-shadow: inset 3px 0 #27ae60; border-radius: 3px; padding-left: 2px; }
+  .mon .e.bWon { background: rgba(230,180,20,.28); box-shadow: inset 3px 0 #d4a017; border-radius: 3px; padding-left: 2px; font-weight: 700; }
+  .mon .e .wonM { display: inline-block; background: #d4a017; color: #fff; border-radius: 3px; padding: 0 2px; margin-right: 1px; font-style: normal; }
+  #monthSum { text-align: center; font-size: 13px; font-weight: 700; margin: -2px 0 6px; }
+  #monthSum span { display: inline-block; margin: 0 5px; padding: 1px 8px; border-radius: 9px; }
   .kinds { display: flex; gap: 6px; margin-bottom: 8px; }
   .kinds button { flex: 1; padding: 8px; font-size: 14px; font-weight: 600; border-radius: 20px; border: 1px solid #8e44ad; background: #fff; color: #8e44ad; }
   .kinds button.on { background: #8e44ad; color: #fff; }
@@ -362,8 +369,9 @@
 
   <div id="monthView" class="hide">
     <div class="nav"><button id="prevM">◀</button><div class="mid" id="monthLabel"></div><button id="nextM">▶</button></div>
+    <div id="monthSum"></div>
     <table class="mon"><tbody id="monthBody"></tbody></table>
-    <div class="legend"><span style="color:#e67e22">● 前確前</span><span style="color:#27ae60">● 前確完了</span><span style="color:#c0392b">● 前確NG</span></div>
+    <div class="legend"><span style="color:#e67e22">● 前確前</span><span style="color:#27ae60">● 前確完了</span><span style="color:#c0392b">● 前確NG</span><span style="background:rgba(127,127,127,.18);text-decoration:line-through;padding:0 4px">NG</span><span style="background:rgba(39,174,96,.16);padding:0 4px">突破</span><span style="background:rgba(230,180,20,.28);padding:0 4px;font-weight:700">成約</span></div>
     <div class="note" style="text-align:center">日を押すと、その日の予定一覧</div>
   </div>
 
@@ -648,6 +656,14 @@
     const body = $('monthBody');
     body.innerHTML = '<tr>' + WD.map((w, i) => '<th class="' + ({ 0: 'sun', 6: 'sat' }[i] || '') + '">' + w + '</th>').join('') + '</tr>';
     let tr;
+    const band = a => a.result === '成約' ? 'won' : pcState(a) === 'ng' ? 'ng' : pcState(a) === 'done' ? 'ok' : '';
+    const sum = { ng: 0, ok: 0, won: 0 };
+    data.appts.filter(a => inReg(a) && parse(a.date).getMonth() === d0.getMonth() && parse(a.date).getFullYear() === d0.getFullYear()).forEach(a => {
+      const st = pcState(a);
+      if (st === 'ng') sum.ng++; else if (st === 'done') sum.ok++; // KPIの前確突破と同じ数え方
+      if (a.result === '成約') sum.won++;
+    });
+    $('monthSum').innerHTML = '<span style="background:rgba(127,127,127,.18)">前確NG ' + sum.ng + '</span><span style="background:rgba(39,174,96,.16)">突破 ' + sum.ok + '</span><span style="background:rgba(230,180,20,.28)">成約 ' + sum.won + '</span>';
     for (let s = from; s <= to; s = addDays(s, 1)) {
       if (parse(s).getDay() === 0) { tr = document.createElement('tr'); body.appendChild(tr); }
       const td = document.createElement('td'), list = data.appts.concat(data.shoho).filter(a => a.date === s && inReg(a)).sort(byStart);
@@ -662,7 +678,10 @@
         e.querySelector('b').textContent = startOf(a).replace(/^0?(\d+):00$/, '$1') + (a.kind === 'shoho' ? '初' : '');
         if (rankOf(a) === 'ok') { e.classList.add('rk'); e.insertAdjacentHTML('beforeend', '<i class="star">★</i>'); }
         e.append(String(a.customer).replace(/\s*様$/, '')); // 狭いので「様」は省く
-        if (a.result) e.style.color = COLORS[a.result]; // 結果が入ったら結果の色
+        if (a.result && a.result !== '成約') e.style.color = COLORS[a.result]; // 結果が入ったら結果の色
+        const bd = band(a);
+        if (bd) e.classList.add({ ng: 'bNg', ok: 'bOk', won: 'bWon' }[bd]);
+        if (bd === 'won') e.querySelector('b').insertAdjacentHTML('beforebegin', '<i class="wonM">成</i>');
         td.appendChild(e);
       });
       if (list.length > vis.length) td.insertAdjacentHTML('beforeend', '<div class="e more">他' + (list.length - vis.length) + '件</div>');
