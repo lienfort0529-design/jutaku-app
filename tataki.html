@@ -418,7 +418,7 @@
   try { REGION = JSON.parse(localStorage.getItem('lfRegions') || '{}') || {}; } catch (e) {}
   // 代理店（tataki.html?agent=1。代理店の画面の下のタブから開く。2026-12-18）：記録は本社とは別のシート。地域・九州の自動入力はなし
   const AG = /[?&]agent=1/.test(location.search);
-  if (AG) { const bk = document.querySelector('.lf-back'); if (bk) bk.remove(); }
+  if (AG) { const bk = document.querySelector('.lf-back'); if (bk) { if (parent !== window && parent.lfHome) bk.onclick = e => { e.preventDefault(); parent.lfHome(); }; else bk.remove(); } } // ‹ で代理店のホームへ（2026-12-19）
   if (!AG) google.script.run.withSuccessHandler(r => { REGION = r || {}; try { localStorage.setItem('lfRegions', JSON.stringify(REGION)); } catch (e) {} }).withFailureHandler(() => {}).lfRegions();
   function kyAuto(name) {
     google.script.run.withSuccessHandler(() => { $('msg').textContent = '商談予定（九州・今日）に入れました。お客様名などは商談予定の「編集」で'; })

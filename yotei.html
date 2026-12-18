@@ -1231,7 +1231,7 @@
     month = cfg.today.slice(0, 8) + '01';
     [['fAp', cfg.appointers], ['sAp', cfg.appointers]].forEach(([id, l]) => { $(id).add(new Option('選択', '')); l.concat(cfg.agent ? [] : [OTHER]).forEach(v => $(id).add(new Option(v, v))); });
     if (cfg.agent) { // 代理店：初訪・休み・時間帯は出さない。メニューへ戻らない
-      kind = ''; $('kShoho').classList.add('hide'); const bk = document.querySelector('.lf-back'); if (bk) bk.remove();
+      kind = ''; $('kShoho').classList.add('hide'); const bk = document.querySelector('.lf-back'); if (bk) { if (parent !== window && parent.lfHome) bk.onclick = e => { e.preventDefault(); parent.lfHome(); }; else bk.remove(); } // ‹ で代理店のホームへ（2026-12-19）
       $('gridView').querySelector(':scope > .note').textContent = 'マスを押すと予定の確認・追加。直せるのは自社の予定だけです';
     }
     cfg.options.places.forEach(v => $('sPlace').add(new Option(v, v)));

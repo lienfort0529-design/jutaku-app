@@ -25,6 +25,65 @@
   button { font-family: inherit; }
   #map { position: fixed; left: 0; right: 0; bottom: 0; top: 56px; z-index: 1; }
   /* 代理店：下のタブ（地図・商談予定）。地図の下のボタンはタブの上に出す（2026-12-16） */
+  /* 代理店のホーム（営業ツール。2026-12-19）：開いたら最初に出す。左上の ‹ で戻る */
+  #agHome { position: fixed; inset: 0; z-index: 2000; overflow: auto; background: var(--bg); font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif; }
+  #agHome .hHead { background: #18202e; color: #fff; padding: calc(26px + env(safe-area-inset-top)) 22px 26px; }
+  #agHome .hHead small { display: block; font-family: Oswald, "Arial Narrow", sans-serif; letter-spacing: .3em; font-size: 12px; color: #c9d1de; }
+  #agHome .hHead b { display: block; font-size: 30px; letter-spacing: .12em; margin-top: 10px; }
+  #agHome .hHead span { display: block; margin-top: 6px; font-size: 13px; color: #aab4c4; }
+  #agHome .hBody { padding: 18px 14px 40px; max-width: 640px; margin: 0 auto; }
+  #agHome .tool { padding: 16px; border-radius: 20px; background: linear-gradient(135deg, #2a56a8, #1d3f82); box-shadow: 0 6px 18px rgba(20,40,90,.18); }
+  #agHome .toolMain { display: flex; align-items: center; gap: 14px; width: 100%; padding: 0; border: 0; background: none; color: #fff; text-align: left; font: inherit; }
+  #agHome .toolMain i { flex: none; width: 46px; height: 46px; border-radius: 13px; background: rgba(255,255,255,.16); display: flex; align-items: center; justify-content: center; }
+  #agHome svg { fill: none; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; width: 24px; height: 24px; }
+  #agHome .toolMain .en { display: block; font-family: Oswald, "Arial Narrow", sans-serif; font-size: 10px; letter-spacing: .22em; color: #c9d8f7; }
+  #agHome .toolMain b { display: block; font-size: 19px; margin: 1px 0 2px; }
+  #agHome .toolMain small { color: #d6e2fa !important; font-size: 12px; }
+  #agHome .toolMain em { margin-left: auto; font-style: normal; font-size: 24px; color: #c9d8f7; }
+  #agHome .toolSub { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+  #agHome .toolSub button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border: 0; border-radius: 14px; background: rgba(255,255,255,.13);
+               color: #fff; font: inherit; font-size: 13px; font-weight: 700; }
+  #agHome button:active { transform: scale(.97); }
+  body.ag .lf-t { min-width: 0; white-space: nowrap; } body.ag .who { max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* 代理店：見出しを1行に */
+  /* 代理店のKPI（2026-12-19）：ホームの「KPI・ランキング」から */
+  #agHome .hRow { display: flex; align-items: center; gap: 14px; width: 100%; margin-top: 12px; padding: 15px 14px; border: 1px solid var(--line); border-radius: 18px;
+                  background: var(--surface); color: var(--ink); font: inherit; text-align: left; }
+  #agHome .hRow i { flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--pale); display: flex; align-items: center; justify-content: center; }
+  #agHome .hRow svg { stroke: var(--blue); width: 21px; height: 21px; }
+  #agHome .hRow .en { display: block; font-family: Oswald, "Arial Narrow", sans-serif; font-size: 10px; letter-spacing: .22em; color: var(--blue); }
+  #agHome .hRow b { display: block; font-size: 16px; margin: 1px 0 2px; } #agHome .hRow small { color: var(--sub) !important; font-size: 12px; }
+  #agHome .hRow em { margin-left: auto; font-style: normal; font-size: 22px; color: var(--sub); }
+  #agKpi { display: none; position: fixed; inset: 0; z-index: 2001; overflow: auto; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif; }
+  #agKpi .kHead { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) 14px 12px; background: #18202e; color: #fff; }
+  #agKpi .kHead button { width: 36px; height: 36px; border: 1px solid rgba(255,255,255,.25); border-radius: 10px; background: none; color: #fff; font-size: 22px; line-height: 1; padding-bottom: 3px; }
+  #agKpi .kHead small { display: block; font-family: Oswald, "Arial Narrow", sans-serif; font-size: 10px; letter-spacing: .25em; color: #9aa6b8; }
+  #agKpi .kHead b { font-size: 17px; }
+  #agKpi .kBody { max-width: 640px; margin: 0 auto; padding: 14px 14px 40px; }
+  #agKpi .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: var(--track); }
+  #agKpi .seg button { padding: 9px 0; border: 0; border-radius: 10px; background: none; color: var(--sub); font: inherit; font-size: 14px; font-weight: 700; }
+  #agKpi .seg button.on { background: var(--surface); color: var(--ink); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
+  #agKpi .range { margin: 8px 2px 0; font-size: 12px; color: var(--sub); }
+  #agKpi h3 { margin: 22px 2px 8px; font-size: 13px; color: var(--sub); letter-spacing: .05em; }
+  #agKpi .sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  #agKpi .sum div { padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+  #agKpi .sum small { display: block; font-size: 12px; color: var(--sub) !important; }
+  #agKpi .sum b { display: block; margin-top: 4px; font-size: 22px; font-variant-numeric: tabular-nums; }
+  #agKpi .sum span { display: block; margin-top: 2px; font-size: 11px; color: var(--sub); }
+  #agKpi .sum span.left { color: #d0642c; font-weight: 700; } #agKpi .sum span.done { color: #2f9a5b; font-weight: 700; }
+  #agKpi .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+  #agKpi .chips { scrollbar-width: none; } #agKpi .chips::-webkit-scrollbar { display: none; } #agKpi .sum b.sm { font-size: 17px; white-space: nowrap; }
+  #agKpi .chips button { flex: none; padding: 7px 13px; border: 1px solid var(--line); border-radius: 99px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; font-weight: 700; }
+  #agKpi .chips button.on { background: #2a56a8; border-color: #2a56a8; color: #fff; }
+  #agKpi .rank { margin-top: 8px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--surface); }
+  #agKpi .rank > div { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  #agKpi .rank > div:last-child { border-bottom: 0; }
+  #agKpi .rank .no { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--pale); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; }
+  #agKpi .rank .no.g1 { background: #e3b341; color: #fff; } #agKpi .rank .no.g2 { background: #a9b4c2; color: #fff; } #agKpi .rank .no.g3 { background: #c98a55; color: #fff; }
+  #agKpi .rank .nm { flex: 1; min-width: 0; } #agKpi .rank .nm b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #agKpi .rank .nm small { display: block; margin-top: 2px; font-size: 11px; color: var(--sub) !important; }
+  #agKpi .rank .v { flex: none; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #agKpi .rank .me { background: var(--pale); }
+  #agKpi .msg { padding: 24px 0; text-align: center; color: var(--sub); font-size: 14px; }
   #agTabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; display: flex; height: calc(64px + env(safe-area-inset-bottom));
           padding: 0 6px env(safe-area-inset-bottom); background: #111824; border-top: 1px solid rgba(255,255,255,.07); box-sizing: border-box;
           font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif; }
@@ -493,7 +552,7 @@
   const SEND_MS = 60000;
 
   const AGENT = 'agent' === 'agent'; // 代理店用（dairiten.html）：地図だけ。メニューへ戻らない・名前は一覧から選ぶ
-  if (AGENT) { document.querySelector('.lf-back').remove(); document.querySelectorAll('#who .free').forEach(e => e.remove()); }
+  if (AGENT) { document.querySelectorAll('#who .free').forEach(e => e.remove()); }
   // 代理店：下に「商談予定」「カウンター」「地図」のタブ。商談予定・カウンターは yotei.html?agent=1・tataki.html?agent=1 を重ねて出す
   // （最初に押したときに読み、切り替えても消さない。2026-12-16、カウンターは 2026-12-18）
   if (AGENT) {
@@ -512,6 +571,57 @@
       Object.keys(fr).forEach(k => fr[k].style.display = k === t ? 'block' : 'none');
     };
     tb.onclick = e => { const b = e.target.closest('button'), t = b && b.dataset.t; if (t) lfTab(t); };
+    // ホーム（営業ツール）：開いたら最初に出す。押したタブで開く（大きいボタンは前に開いていたタブ）。左上の ‹ と、商談予定・カウンターの ‹ でホームへ（2026-12-19）
+    let home = document.createElement('div'); home.innerHTML = '<div id="agHome"><div class="hHead"><small>LIEN FORT</small><b>住宅設備</b><span id="agHomeWho"></span></div><div class="hBody"><div class="tool"><button class="toolMain" data-t=""><i><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/></svg></i><div><span class="en">SALES TOOLS</span><b>営業ツール</b><small>営業中に使う3つを1つの画面で</small></div><em>›</em></button><div class="toolSub"><button data-t="map"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg><span>地図</span></button><button data-t="tataki"><svg viewBox="0 0 24 24"><path d="M6 21V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17M4 21h16"/><circle cx="14.5" cy="12.5" r="1"/></svg><span>カウンター</span></button><button data-t="yotei"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>商談予定</span></button></div></div></div></div>'; document.body.appendChild(home = home.firstChild);
+    let lastT = 'map';
+    window.lfHome = () => { const n = localStorage.getItem('mNameAg'); $('agHomeWho').textContent = n ? JSON.parse(n) : ''; home.style.display = 'block'; };
+    home.onclick = e => { const b = e.target.closest('button'); if (!b) return; const t = b.dataset.t || lastT; lastT = t; lfTab(t); home.style.display = 'none'; if (t === 'map') map.invalidateSize(); };
+    const bk = document.querySelector('.lf-back'); bk.onclick = e => { e.preventDefault(); lfHome(); };
+    const lt = lfTab; window.lfTab = (t, url) => { lastT = t; lt(t, url); };
+    // 代理店のKPI（2026-12-19）：ホームの「KPI・ランキング」。期間（今日・今週・今月・今年）と、並べる数字を選ぶ。自社は1人ずつ、ほかの代理店は会社ごと
+    home.querySelector('.hBody').insertAdjacentHTML('beforeend', '<button class="hRow" id="agKpiBtn"><i><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></i><div><span class="en">KPI</span><b>KPI・ランキング</b><small>自社の人と代理店どうしの数字</small></div><em>›</em></button>');
+    const kp = document.createElement('div'); kp.id = 'agKpi'; document.body.appendChild(kp);
+    kp.innerHTML = '<div class="kHead"><button id="akBack" aria-label="ホーム">‹</button><div><small>LIEN FORT</small><b>KPI・ランキング</b></div></div>'
+      + '<div class="kBody"><div class="seg" id="akSeg"><button data-p="today">今日</button><button data-p="week">今週</button><button data-p="month">今月</button><button data-p="year">今年</button></div>'
+      + '<div class="range" id="akRange"></div><div id="akMain"><div class="msg">読み込み中…</div></div></div>';
+    const AK_M = [['k', '叩き'], ['f', '対面'], ['a', 'アポ'], ['m', '商談'], ['c', '契約'], ['s', '売上']];
+    let akP = store.get('akP', 'today'), akBy = store.get('akBy', 'a'), akData = {};
+    const akNum = (k, v) => k !== 's' ? String(v) : v >= 10000 ? (Math.round(v / 1000) / 10).toLocaleString() + '万円' : Math.round(v).toLocaleString() + '円';
+    const akPct = (x, y) => y ? Math.round(x / y * 100) + '%' : '—';
+    const akEsc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+    function akDraw() {
+      [...$('akSeg').children].forEach(b => b.classList.toggle('on', b.dataset.p === akP));
+      const d = akData[akP];
+      if (!d) return;
+      if (d.err) { $('akMain').innerHTML = '<div class="msg">' + akEsc(d.err) + '</div>'; return; }
+      $('akRange').textContent = d.from === d.to ? d.to.replace(/-/g, '/') : d.from.replace(/-/g, '/') + ' 〜 ' + d.to.replace(/-/g, '/');
+      const T = { k: 0, f: 0, a: 0, m: 0, c: 0, s: 0 }, G = { k: 0, t: 0, a: 0 }; let hasG = false;
+      d.people.forEach(p => { Object.keys(T).forEach(k => T[k] += p[k]); if (p.goal) { hasG = true; G.k += p.goal.k; G.t += p.goal.t; G.a += p.goal.a; } });
+      const left = (v, g) => !hasG || !g ? '' : v >= g ? '<span class="done">目標 ' + g + ' 達成</span>' : '<span class="left">目標 ' + g + ' あと ' + (g - v) + '</span>';
+      const sub = { k: left(T.k, G.k), f: left(T.f, G.t) || '<span>対面率 ' + akPct(T.f, T.k) + '</span>', a: left(T.a, G.a) || '<span>アポ率 ' + akPct(T.a, T.k) + '</span>',
+        m: '', c: '<span>契約率 ' + akPct(T.c, T.m) + '</span>', s: '' };
+      if (hasG) { sub.f += '<span>対面率 ' + akPct(T.f, T.k) + '</span>'; sub.a += '<span>アポ率 ' + akPct(T.a, T.k) + '</span>'; }
+      let h = '<h3>' + akEsc(d.company) + '（自社の合計）</h3><div class="sum">' + AK_M.map(([k, l]) => '<div><small>' + l + '</small><b' + (k === 's' ? ' class="sm"' : '') + '>' + akNum(k, T[k]) + '</b>' + sub[k] + '</div>').join('') + '</div>';
+      h += '<h3>ランキング（並べる数字）</h3><div class="chips" id="akBy">' + AK_M.map(([k, l]) => '<button data-k="' + k + '"' + (k === akBy ? ' class="on"' : '') + '>' + l + '</button>').join('') + '</div>';
+      const rk = (list, nm, small, mine) => '<div class="rank">' + (list.length ? list.slice().sort((x, y) => y[akBy] - x[akBy] || nm(x).localeCompare(nm(y), 'ja')).map((x, i, L) => {
+        const no = L.findIndex(y => y[akBy] === x[akBy]) + 1;
+        return '<div' + (mine(x) ? ' class="me"' : '') + '><span class="no' + (x[akBy] > 0 && no <= 3 ? ' g' + no : '') + '">' + no + '</span><div class="nm"><b>' + akEsc(nm(x)) + '</b><small>' + small(x) + '</small></div><span class="v">' + akNum(akBy, x[akBy]) + '</span></div>';
+      }).join('') : '<div class="msg">まだ人がいません</div>') + '</div>';
+      const line = x => '叩き ' + x.k + '・対面 ' + x.f + '・アポ ' + x.a + '・商談 ' + x.m + '・契約 ' + x.c;
+      h += '<h3>自社の人</h3>' + rk(d.people, x => x.name.slice(d.company.length + 1), line, x => x.name === me);
+      h += '<h3>代理店の比較（会社ごとの合計）</h3>' + rk(d.companies, x => x.company, x => x.n + '人・' + line(x), x => x.company === d.company);
+      $('akMain').innerHTML = h;
+    }
+    function akLoad(force) {
+      const p = akP;
+      if (akData[p] && !akData[p].err && !force) akDraw(); else $('akMain').innerHTML = '<div class="msg">読み込み中…</div>';
+      run('aKpi', p).then(r => { akData[p] = r; if (akP === p) akDraw(); }).catch(e => { if (!akData[p] || akData[p].err) { akData[p] = { err: '読み込めませんでした：' + (e && e.message || e) }; if (akP === p) akDraw(); } });
+    }
+    $('agKpiBtn').onclick = () => { kp.style.display = 'block'; home.style.display = 'none'; akLoad(); };
+    $('akBack').onclick = () => { kp.style.display = 'none'; lfHome(); };
+    $('akSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; akP = b.dataset.p; store.set('akP', akP); akDraw(); akLoad(); };
+    kp.addEventListener('click', e => { const b = e.target.closest('#akBy button'); if (!b) return; akBy = b.dataset.k; store.set('akBy', akBy); akDraw(); });
+    lfHome();
   }
   let me = store.get(AGENT ? 'mNameAg' : 'mName', ''), on = false, pos = null, ver = '', pins = [], statuses = Object.keys(COLORS);
   let queue = store.get('mQueue', []), lastSent = 0, wake = null, follow = true;
