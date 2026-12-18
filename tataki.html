@@ -409,12 +409,17 @@
     setTimeout(() => setBusy(false), 500);
     flush();
     const ky = REGION[name] === '九州';
-    if (ky ? APOS.includes(result) : result === '両面アポ') kyYotei(name, ky); // 商談予定に入れるか聞く：九州はアポ全部、本社は両面アポだけ（2026-12-18）
+    if (ky && APOS.includes(result)) kyAuto(name); // 九州はアポ全部：確認なしで商談予定に1件つくる（2026-12-18）
+    else if (!ky && result === '両面アポ') kyYotei(name, ky); // 本社は両面アポだけ：商談予定に入れるか聞く
   }
   // 九州の人がアポを押したら、商談予定（九州の枠）の入力を開く。記録を送り終えてから移る（送れなければスマホに残り、次に開いたときに送る）
   let REGION = {};
   try { REGION = JSON.parse(localStorage.getItem('lfRegions') || '{}') || {}; } catch (e) {}
   google.script.run.withSuccessHandler(r => { REGION = r || {}; try { localStorage.setItem('lfRegions', JSON.stringify(REGION)); } catch (e) {} }).withFailureHandler(() => {}).lfRegions();
+  function kyAuto(name) {
+    google.script.run.withSuccessHandler(() => { $('msg').textContent = '商談予定（九州・今日）に入れました。お客様名などは商談予定の「編集」で'; })
+      .withFailureHandler(e => { $('msg').textContent = '商談予定に入れられませんでした：' + e.message; }).yKyAuto(name);
+  }
   function kyYotei(name, ky) {
     setTimeout(() => {
       if (!confirm('アポおめでとうございます！\n商談予定に入れますか？\n（「キャンセル」であとで入れる）')) return;
