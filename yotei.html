@@ -403,8 +403,8 @@
     <div id="fAreaBox"><label>枠 <span class="req nr">*</span></label><select id="fArea"><option value="">選択</option><option>大阪</option><option>催事</option><option>東京</option><option>九州</option></select></div>
     <div id="fStartBox"><label>開始時間（枠からずらすとき）</label><select id="fStart"></select></div>
     <label>お客様名 <span class="req">*</span></label><input id="fCustomer" placeholder="例：山田太郎様">
-    <label>住所 <span class="req nr">*</span></label><input id="fAddress" placeholder="例：福岡市中央区天神1-1-1">
-    <label>GoogleマップのURL <span class="req nr">*</span></label><input id="fMap" inputmode="url" placeholder="https://maps.app.goo.gl/…">
+    <label>住所 <span class="req nr" id="fAddrReq">*</span></label><input id="fAddress" placeholder="例：福岡市中央区天神1-1-1">
+    <div id="fMapBox"><label>GoogleマップのURL <span class="req nr">*</span></label><input id="fMap" inputmode="url" placeholder="https://maps.app.goo.gl/…"></div>
     <label>商材（複数選べます）</label><div class="checks" id="fProduct"></div>
     <label>担当アポインター</label><select id="fAp"></select>
     <input id="fApOther" class="hide" style="margin-top:6px" placeholder="アポインターの名前">
@@ -859,9 +859,15 @@
     cfg.fields.forEach(f => { if (!shown(f, d)) d[f.key] = ''; });
     return d;
   }
+  // 九州の枠は項目を少なく（2026-12-18）：お客様名・電話・住所・前確日時・商談の日時・商材・メモ。必須はお客様名・電話・前確日時
+  const KY_KEYS = ['mobile', 'precheck'];
+  const isKy = () => formKind !== 'shoho' && $('fArea').value === '九州';
   function showDetail() {
-    const d = getDetail();
-    cfg.fields.forEach(f => document.querySelector('#fDetail [data-key="' + f.key + '"]').classList.toggle('hide', !shown(f, d)));
+    const d = getDetail(), ky = isKy();
+    cfg.fields.forEach(f => document.querySelector('#fDetail [data-key="' + f.key + '"]').classList.toggle('hide', !shown(f, d) || (ky && !KY_KEYS.includes(f.key))));
+    document.querySelectorAll('#fDetail .sec').forEach(h => h.classList.toggle('hide', ky));
+    $('fMapBox').classList.toggle('hide', ky);
+    $('fAddrReq').classList.toggle('hide', ky || !!editing);
   }
   function renderDetail(a) {
     const box = $('fDetail'), v = (a && a.detail) || {};
@@ -933,7 +939,7 @@
       cl: $('fCl').value, memo: $('fMemo').value.trim(), detail: getDetail(), kind: formKind, start: formKind === 'shoho' ? '' : $('fStart').value, area: formKind === 'shoho' ? '' : $('fArea').value, fromShoho: moveFrom };
     if (!a.date || !a.time || !a.customer) { alert('日付・時間・お客様名を入れてください'); return; }
     if (!editing) { // 必須は新しく入れるときだけ
-      const missing = (a.area || formKind === 'shoho' ? [] : ['枠']).concat(a.address ? [] : ['住所'], a.map ? [] : ['マップURL'],
+      const missing = isKy() ? cfg.fields.filter(f => KY_KEYS.includes(f.key) && !a.detail[f.key]).map(f => f.label) : (a.area || formKind === 'shoho' ? [] : ['枠']).concat(a.address ? [] : ['住所'], a.map ? [] : ['マップURL'],
         cfg.fields.filter(f => f.req && shown(f, a.detail) && !a.detail[f.key]).map(f => f.label.replace('↪︎ ', '')));
       if (missing.length) { alert('入れてください：\n' + missing.join('、')); return; }
     }
@@ -1211,8 +1217,19 @@
     let v = 'grid';
     try { v = localStorage.getItem('yoteiView') || 'grid'; kind = cfg.agent ? '' : localStorage.getItem('yoteiKind') || ''; } catch (e) {}
     show(v);
+    // 叩きカウンターから（九州の人がアポを押したとき）：九州の枠の予定の入力を開く（2026-12-18）
+    const q = new URLSearchParams(location.search);
+    if (q.get('ky') === '1') {
+      try { history.replaceState(null, '', location.pathname + location.search.replace(/[?&](ky|ap)=[^&]*/g, '').replace(/^&/, '?')); } catch (e) {}
+      openForm(null, cfg.today, '');
+      $('fTime').selectedIndex = 0; fillStart();
+      $('fArea').value = '九州';
+      if (q.get('ap')) setAp('fAp', 'fApOther', q.get('ap'));
+      showDetail();
+    }
   }).withFailureHandler(e => { setBusy(false); $('msg').textContent = 'エラー: ' + e.message; }).yConfig(...(/[?&]agent=1/.test(location.search) ? [1] : [])); // 代理店はスマホに覚える場所を分ける
 
+  $('fArea').addEventListener('change', () => showDetail()); // 九州にすると項目が減る
   $('tabMonth').onclick = () => show('month');
   const regTabs = () => document.querySelectorAll('#regTabs button').forEach(b => b.classList.toggle('on', b.dataset.r === REG));
   document.querySelectorAll('#regTabs button').forEach(b => b.onclick = () => { REG = b.dataset.r; try { localStorage.setItem('yoteiReg', REG); } catch (e) {} regTabs(); render(); });
