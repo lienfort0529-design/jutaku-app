@@ -428,13 +428,18 @@
     }
     g.appendChild(ranking('クローザー 売上', D.closers.map(x => ({ name: x.name, v: x.sales })), yen));
     g.appendChild(ranking('クローザー 契約件数', D.closers.map(x => ({ name: x.name, v: x.count })), v => v + '件'));
-    ['フル', 'スポット', 'インターン'].forEach(gr => {
+    ['フル', 'スポット', 'インターン', '代理店'].forEach(gr => { // 代理店は 2026-12-19 から
       const l = D.apos.filter(x => x.group === gr);
       if (l.length) g.appendChild(ranking('アポ数（' + gr + '）', l.map(x => ({ name: x.name, v: x.a })), v => v + '件', '今月'));
     });
     if (D.week) g.appendChild(ranking('今週のアポ数', D.week.players.map(x => ({ name: x.name, group: x.group, v: x.a })), v => v + '件', D.week.label));
     g.appendChild(ranking('アポインター 売上', D.apSales.map(x => ({ name: x.name, v: x.sales })), yen, '成約したお客様のアポ'));
     g.appendChild(ranking('叩き数', D.players.map(x => ({ name: x.name, group: x.group, v: x.k })), v => v + '軒'));
+    if (D.agentCompanies && D.agentCompanies.length) { // 代理店の会社ごと（2026-12-19）
+      const sub = x => x.n + '人・叩き ' + x.k + '・アポ ' + x.a + '・商談 ' + x.m + '・契約 ' + x.c;
+      g.appendChild(ranking('代理店 会社ごとのアポ数', D.agentCompanies.map(x => ({ name: x.company, group: sub(x), v: x.a })), v => v + '件', '今月'));
+      g.appendChild(ranking('代理店 会社ごとの売上', D.agentCompanies.map(x => ({ name: x.company, group: sub(x), v: x.s })), yen, '今月・成約したお客様のアポ'));
+    }
     $('view').appendChild(g);
   }
 
