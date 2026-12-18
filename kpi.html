@@ -319,7 +319,7 @@
 <body>
   <header class="lf-bar"><a href="index.html" class="lf-back" aria-label="メニュー">‹</a><div class="lf-t"><small>LIEN FORT</small><b>KPI・ランキング</b></div></header>
   <div class="wrap">
-    <div class="tabs"><button data-v="rank" class="on">ランキング</button><button data-v="me">自分の成績</button><button data-v="gyaku">逆算</button><button data-v="saiji">催事</button>
+    <div class="tabs"><button data-v="rank" class="on">ランキング</button><button data-v="me">自分の成績</button><button data-v="gyaku">逆算</button><button data-v="saiji">催事</button><button data-v="yt">商談予定</button>
       <button data-v="list" class="ad hide">KPI一覧</button><button data-v="one" class="ad hide">KPI個人</button><a class="tablink" href="sales.html">売上 ›</a></div>
     <div class="seg" id="mon"><button data-p="0" class="on">今月</button><button data-p="1">先月</button></div>
     <div id="msg"></div>
@@ -365,7 +365,7 @@
     document.querySelectorAll('#mon button').forEach(b => b.classList.toggle('on', Number(b.dataset.p) === prev));
     $('mon').classList.toggle('hide', view === 'saiji' || !!MODE); // 催事は自分の期間（今月・先月・全期間）
     $('view').innerHTML = '';
-    ({ rank: renderRank, me: renderMe, gyaku: renderGyaku, saiji: renderSaiji, list: renderList, one: renderOne, input: renderInput, member: renderMember })[view]();
+    ({ rank: renderRank, me: renderMe, gyaku: renderGyaku, saiji: renderSaiji, yt: renderYt, list: renderList, one: renderOne, input: renderInput, member: renderMember })[view]();
     renderAdmin();
   }
 
@@ -584,6 +584,66 @@
 
   // ===== 催事（全員）：催事日報と催事顧客管理から、チームの歩留まり・会場・人・日ごと・月の目標 =====
   let SJ = null, sjPer = 'this';
+  // ===== 商談予定の数字（2026-12-18）：前確突破率・商談実施率・成約率・アポ有効率。全体・アポインター別・枠別 =====
+  // 商談予定（初訪は含めない）の、今月・先月の切り替えに合わせた月の予定から数える
+  const YT = {};
+  function loadYt(ym) {
+    const [y, m] = ym.split('-').map(Number), last = new Date(y, m, 0).getDate();
+    google.script.run.withSuccessHandler(r => { YT[ym] = r.appts || []; if (view === 'yt') render(); })
+      .withFailureHandler(e => { $('msg').textContent = 'エラー: ' + e.message; }).yData(ym + '-01', ym + '-' + String(last).padStart(2, '0'));
+  }
+  // アポ有効（★）の判定は商談予定の画面と同じ（年齢79歳以下・両面接触○・電気代5000円以上・蓄電池6年以上かなし）
+  function ytNum(v) {
+    const s = String(v == null ? '' : v).replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[,，円¥\s]/g, '');
+    const m = s.match(/(\d+(?:\.\d+)?)/);
+    if (!m) return null;
+    let n = Number(m[1]);
+    if (/万/.test(s)) n *= 10000; else if (/千/.test(s)) n *= 1000;
+    return n;
+  }
+  function ytValid(a) {
+    const d = a.detail || {}, age = ytNum(d.age), elec = ytNum(d.elec), bt = String(d.batteryYears || '').trim(), btn = ytNum(bt);
+    const batt = /なし|無し|無|ない/.test(bt) || (btn != null && btn >= 6);
+    return age != null && age <= 79 && d.both === '○' && elec != null && elec >= 5000 && batt;
+  }
+  function ytCount(list) {
+    const c = { n: list.length, valid: 0, pcOk: 0, pcNg: 0, res: 0, met: 0, won: 0 };
+    list.forEach(a => {
+      if (ytValid(a)) c.valid++;
+      const pc = String(a.precheckDone || '');
+      if (/^NG/.test(pc)) c.pcNg++; else if (pc) c.pcOk++;
+      if (a.result) { c.res++; if (!['不在', 'フロントアウト'].includes(a.result)) c.met++; if (a.result === '成約') c.won++; }
+    });
+    return c;
+  }
+  function renderYt() {
+    const ym = D.ym, list = YT[ym];
+    if (!list) { $('view').innerHTML = '<div class="note">読み込み中…</div>'; loadYt(ym); return; }
+    const appts = list.filter(a => !/^テスト（消す）/.test(String(a.customer || '')));
+    const T = ytCount(appts), g = document.createElement('div');
+    g.className = 'grid';
+    const big = (title, v, sub) => { const c = card(title); c.insertAdjacentHTML('beforeend', '<div class="big">' + pct(v) + '</div><div class="sub">' + esc(sub) + '</div>'); return c; };
+    g.appendChild(big('前確突破率', rate(T.pcOk, T.pcOk + T.pcNg), '前確完了 ' + T.pcOk + ' ÷（完了＋NG ' + (T.pcOk + T.pcNg) + '）'));
+    g.appendChild(big('商談実施率', rate(T.met, T.res), '商談できた ' + T.met + ' ÷ 結果あり ' + T.res + '（不在・フロントアウト以外）'));
+    g.appendChild(big('成約率', rate(T.won, T.met), '成約 ' + T.won + ' ÷ 商談できた ' + T.met + '（予定全体に対して ' + pct(rate(T.won, T.n)) + '）'));
+    g.appendChild(big('アポ有効率', rate(T.valid, T.n), 'アポ有効★ ' + T.valid + ' ÷ 予定 ' + T.n));
+    $('view').appendChild(g);
+    // 表：アポインター別・枠別
+    const table = (title, key, sub) => {
+      const groups = {};
+      appts.forEach(a => { const k = key(a) || '未設定'; (groups[k] = groups[k] || []).push(a); });
+      const rows = Object.keys(groups).map(k => [k, ytCount(groups[k])]).sort((x, y) => y[1].n - x[1].n);
+      const c = card(title, sub);
+      c.insertAdjacentHTML('beforeend', '<div class="tbl"><table><tr><th></th><th>予定</th><th>前確突破</th><th>商談実施</th><th>成約率</th><th>成約</th><th>アポ有効</th></tr>' +
+        rows.map(([k, x]) => '<tr><td>' + esc(k) + '</td><td>' + x.n + '</td><td>' + pct(rate(x.pcOk, x.pcOk + x.pcNg)) + '</td><td>' + pct(rate(x.met, x.res)) + '</td><td>' + pct(rate(x.won, x.met)) + '</td><td>' + x.won + '</td><td>' + pct(rate(x.valid, x.n)) + '</td></tr>').join('') +
+        '<tr><td><b>合計</b></td><td><b>' + T.n + '</b></td><td><b>' + pct(rate(T.pcOk, T.pcOk + T.pcNg)) + '</b></td><td><b>' + pct(rate(T.met, T.res)) + '</b></td><td><b>' + pct(rate(T.won, T.met)) + '</b></td><td><b>' + T.won + '</b></td><td><b>' + pct(rate(T.valid, T.n)) + '</b></td></tr></table></div>');
+      return c;
+    };
+    $('view').appendChild(table('アポインター別', a => a.ap, '予定の多い順'));
+    $('view').appendChild(table('枠別', a => a.area, '大阪・催事・東京'));
+    $('view').insertAdjacentHTML('beforeend', '<div class="note">' + esc(D.month + '月') + 'の商談予定（初訪は含めない）。前確突破率は前確がまだの予定を数えない。商談実施率・成約率は結果が入った予定だけで数える</div>');
+  }
+
   function loadSaiji() {
     try { SJ = JSON.parse(store('saijiCache') || 'null'); } catch (e) {}
     if (SJ && !SJ.met) SJ = null; // 前の形の保存（商談・成約の区分なし）は使わない
@@ -1003,7 +1063,7 @@
     $('adGo').onclick = () => { const v = $('adPass').value.trim(); if (!v) return; store('jAdmin', v); if (MODE) modeLoad(); else load(); };
   }
 
-  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { view = b.dataset.v; if (view === 'saiji' && !SJ) loadSaiji(); else if (view === 'input' && !I) loadInput(); else if (view === 'member' && !MB) loadMember(); else render(); });
+  document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { view = b.dataset.v; if (view === 'yt' && D && !YT[D.ym]) { render(); } else if (view === 'saiji' && !SJ) loadSaiji(); else if (view === 'input' && !I) loadInput(); else if (view === 'member' && !MB) loadMember(); else render(); });
   document.querySelectorAll('#mon button').forEach(b => b.onclick = () => { prev = Number(b.dataset.p); load(); });
   // 入力・メンバーの画面：KPI の数字は読まず、管理者の合言葉があればその表だけ読む
   function modeLoad() {
