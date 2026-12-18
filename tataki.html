@@ -408,7 +408,7 @@
     setBusy(true, '記録中…');
     setTimeout(() => setBusy(false), 500);
     flush();
-    if (APOS.includes(result) && REGION[name] === '九州') kyYotei(name); // 九州の人のアポ：商談予定に入れるか聞く（2026-12-18）
+    if (result === '両面アポ' && REGION[name] === '九州') kyYotei(name); // 九州の人の両面アポだけ：商談予定に入れるか聞く（2026-12-18。片面アポは聞かない）
   }
   // 九州の人がアポを押したら、商談予定（九州の枠）の入力を開く。記録を送り終えてから移る（送れなければスマホに残り、次に開いたときに送る）
   let REGION = {};
