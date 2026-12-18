@@ -60,6 +60,14 @@
                  background: conic-gradient(from -28deg, rgba(42,86,168,.75) 0deg 56deg, transparent 56deg 360deg);
                  -webkit-mask: radial-gradient(closest-side, #000 45%, transparent 100%); mask: radial-gradient(closest-side, #000 45%, transparent 100%); }
   #meBtn.on, #meBtn.on * { background: #2a56a8 !important; color: #fff !important; border-color: #2a56a8 !important; }
+  /* 出勤中のメンバー（2026-12-18） */
+  #onPanel .bar b { flex: 1; align-self: center; font-size: 16px; color: #18202e; }
+  #onList { max-height: 55vh; overflow-y: auto; margin-top: 6px; }
+  #onList button { display: block; width: 100%; text-align: left; padding: 10px 6px; border: 0; border-top: 1px solid #e3e8f0; background: none; font-size: 16px; font-weight: 600; color: #18202e; }
+  #onList button em { font-style: normal; font-size: 13px; font-weight: 400; color: #2a56a8; margin-left: 4px; }
+  #onList button small { display: block; color: #5b6678; font-size: 13px; font-weight: 400; margin-top: 3px; }
+  #onList button small .old { color: #c0392b; }
+  #onList .none { padding: 12px 6px; color: #8a93a3; font-size: 14px; }
   /* 検索 */
   .find { display: none; position: fixed; left: 10px; right: 10px; z-index: 15; background: #fff; border-radius: 14px; padding: 10px;
           box-shadow: 0 4px 16px rgba(24,32,46,.22); }
@@ -368,6 +376,9 @@
   <div id="map"></div>
   <div class="gLogo" id="gLogo" style="display:none"><img src="https://maps.gstatic.com/mapfiles/api-3/images/google_white5_hdpi.png" alt="Google"><span id="gCopy"></span></div>
   <button class="showBtn" id="showBtn">表示</button>
+  <button class="showBtn" id="onBtn">出勤中 0人 ▾</button>
+  <div class="find" id="onPanel"><div class="bar"><b>出勤中のメンバー</b><button class="x" id="onClose" aria-label="閉じる">✕</button></div>
+    <div id="onList"></div><div class="note" id="onNote"></div></div>
   <button class="fab" id="meBtn" aria-label="現在地へ">◎</button>
   <button class="fab" id="layerBtn" aria-label="ピンの色の説明">色</button>
   <div id="legend"></div>
@@ -589,6 +600,8 @@
     const top = $('bar').getBoundingClientRect().bottom;
     $('map').style.top = top + 'px';
     $('showBtn').style.top = (top + 10) + 'px';
+    $('onBtn').style.top = (top + 54) + 'px';
+    $('onPanel').style.top = (top + 8) + 'px';
     $('meBtn').style.top = (top + 10) + 'px';
     $('layerBtn').style.top = (top + 64) + 'px';
     $('legend').style.top = (top + 64) + 'px';
@@ -631,6 +644,35 @@
   $('fClose').onclick = () => $('filter').classList.remove('open');
   $('showBtn').onclick = () => { drawFilter(); $('filter').classList.add('open'); };
 
+  // ===== 出勤中のメンバー（左上の「出勤中 ○人」。押すと一覧、名前を押すとその人の場所へ。2026-12-18） =====
+  // 並び：自分 → 近い順（自分の位置がなければ名前の順）。今日の叩き数・アポ数は押したときに読む（1分は前の数を使う）
+  let onPeople = [], onStats = {}, onStatsAt = 0;
+  function drawOnBtn() { $('onBtn').textContent = '出勤中 ' + onPeople.length + '人 ▾'; }
+  function drawOnList() {
+    const here = pos ? [pos.lat, pos.lng] : null;
+    const list = onPeople.map(p => Object.assign({}, p, { km: here ? map.distance(here, [p.lat, p.lng]) / 1000 : null }))
+      .sort((a, b) => (b.name === me) - (a.name === me) || (a.km ?? 1e9) - (b.km ?? 1e9) || String(a.name).localeCompare(String(b.name), 'ja'));
+    $('onList').innerHTML = list.length ? list.map((p, i) => {
+      const s = onStats[p.name], bits = [p.live ? ago(p.at) : '<span class="old">' + ago(p.at) + 'から届いていない</span>'];
+      if (p.km != null && p.name !== me) bits.push(kmText(p.km));
+      if (s) bits.push('叩き ' + s.k + '・アポ ' + s.a);
+      return `<button data-i="${i}"><span>${esc(p.name)}</span>${p.name === me ? '<em>自分</em>' : ''}<small>${bits.join('　')}</small></button>`;
+    }).join('') : '<div class="none">今、出勤中の人はいません</div>';
+    [...$('onList').querySelectorAll('button')].forEach(b => b.onclick = () => {
+      const p = list[b.dataset.i];
+      setFollow(false); map.setView([p.lat, p.lng], Math.max(map.getZoom(), 17));
+      $('onPanel').classList.remove('open');
+    });
+    $('onNote').textContent = list.length ? (here ? '近い順。名前を押すとその人の場所へ' : '名前を押すとその人の場所へ') : '';
+  }
+  function loadOnStats() {
+    if (Date.now() - onStatsAt < 60000) return;
+    onStatsAt = Date.now();
+    run('mOnStats').then(r => { onStats = r || {}; if ($('onPanel').classList.contains('open')) drawOnList(); }).catch(() => { onStatsAt = 0; });
+  }
+  $('onBtn').onclick = () => { drawOnList(); $('onPanel').classList.add('open'); loadOnStats(); };
+  $('onClose').onclick = () => $('onPanel').classList.remove('open');
+
   // ===== 自分の位置（画面を開いている間ずっと見る。送るのは出勤中だけ） =====
   function watch() {
     if (!navigator.geolocation) { setState('このスマホでは位置情報が使えません'); return; }
@@ -663,6 +705,7 @@
     on = d.on;
     if (d.reset) { pins = []; tiles.clear(); ver = ''; drawPins(); savePins(); loadArea(); } // 長く開いていなかったので読み込み直す
     else if (d.changes) { applyChanges(d.changes); ver = d.ver; savePins(); }
+    onPeople = d.people || []; drawOnBtn(); if ($('onPanel').classList.contains('open')) drawOnList();
     peopleLayer.clearLayers();
     d.people.filter(p => p.name !== me).forEach(p => {
       const icon = L.divIcon({ className: '', iconSize: [0, 0], iconAnchor: [0, 34],
