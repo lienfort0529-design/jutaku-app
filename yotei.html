@@ -435,7 +435,7 @@
   <div class="sheet" id="cdate">
     <h2>契約日を直す</h2>
     <div class="note" id="cdNote">読み込み中…</div>
-    <label>あなたの名前（担当クローザー）</label><select id="cdName"></select>
+    <label id="cdLabel">あなたの名前（担当クローザー）</label><select id="cdName"></select>
     <label>契約日</label><input type="date" id="cdDate">
     <div class="note">売上シートの契約日と、商談ログの日付が直ります。別の月にするときは売上シートで直してください。</div>
     <div class="actions"><button class="cancel" id="cdCancel">やめる</button><button id="cdSave">直す</button></div>
@@ -1089,18 +1089,19 @@
   function openRes(a) {
     editing = a;
     $('resTitle').textContent = timeText(a) + '　' + a.customer;
-    $('resNote').textContent = a.cl ? '担当 ' + a.cl + '（クローザー入力の数字にも入ります）' : '先に「編集」で担当クローザーを入れてください';
+    const only = !a.cl && a.area === '九州'; // 九州で担当クローザーなし：アポインターが結果だけ残す（2026-12-18）
+    $('resNote').textContent = a.cl ? '担当 ' + a.cl + '（クローザー入力の数字にも入ります）' : only ? '担当クローザーなし：結果だけ残ります（クローザー入力の数字・売上シートには入りません）' : '先に「編集」で担当クローザーを入れてください';
     $('resBtns').innerHTML = '';
     cfg.results.forEach(r => {
       const b = document.createElement('button');
       b.className = 'r' + (a.result === r ? ' cur' : ''); b.style.background = COLORS[r] || '#333'; b.textContent = r;
-      b.disabled = !a.cl || a.result === '成約';
+      b.disabled = (!a.cl && !only) || (a.cl && a.result === '成約');
       if (b.disabled) b.style.opacity = a.result === r ? 1 : .35;
-      b.onclick = () => r === '成約' ? openSale(a) : setResult(r, null);
+      b.onclick = () => r === '成約' && !only ? openSale(a) : setResult(r, null);
       $('resBtns').appendChild(b);
     });
-    $('clearRes').classList.toggle('hide', !a.result || a.result === '成約');
-    $('openCdate').classList.toggle('hide', a.result !== '成約');
+    $('clearRes').classList.toggle('hide', !a.result || (a.cl && a.result === '成約'));
+    $('openCdate').classList.toggle('hide', a.result !== '成約' || !a.cl);
     $('res').classList.add('open');
   }
   function setResult(r, sale) {
@@ -1119,7 +1120,8 @@
     const a = editing;
     $('cdNote').textContent = '読み込み中…'; $('cdSave').disabled = true; $('cdDate').value = '';
     $('cdName').innerHTML = '<option value="">選んでください</option>';
-    [...new Set(cfg.closers.concat(a.cl ? [a.cl] : []))].forEach(n => $('cdName').add(new Option(n, n)));
+    [...new Set(cfg.closers.concat(a.cl ? [a.cl] : [], a.area === '九州' && a.ap ? [a.ap] : []))].forEach(n => $('cdName').add(new Option(n, n)));
+    $('cdLabel').textContent = a.area === '九州' ? 'あなたの名前（担当クローザーか担当アポインター）' : 'あなたの名前（担当クローザー）';
     $('cdate').classList.add('open');
     google.script.run.withSuccessHandler(r => {
       const [y, m] = r.date.split('-').map(Number), last = new Date(y, m, 0).getDate();
@@ -1131,7 +1133,8 @@
   function saveCdate() {
     const name = $('cdName').value, date = $('cdDate').value;
     if (!name) { alert('名前を選んでください'); return; }
-    if (name !== editing.cl) { alert('契約日を直せるのは担当クローザー（' + editing.cl + '）だけです'); return; }
+    const ky = editing.area === '九州' && name === editing.ap;
+    if (name !== editing.cl && !ky) { alert('契約日を直せるのは担当クローザー（' + editing.cl + '）' + (editing.area === '九州' ? 'か担当アポインター（' + editing.ap + '）' : '') + 'だけです'); return; }
     if (!date) { alert('契約日を選んでください'); return; }
     call('ySaleDate', [editing.id, name, date], '直しています…', () => {
       $('cdate').classList.remove('open'); $('res').classList.remove('open');
