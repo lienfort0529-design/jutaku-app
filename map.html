@@ -476,7 +476,7 @@
   const ICONS = {}; // 同じ見た目のピンは使い回す（2026-12-18）
   const pinIcon = (st, wait) => ICONS[st + (wait ? ':w' : '')] || (ICONS[st + (wait ? ':w' : '')] = L.divIcon({ className: '', html: pinSvg(st, wait), iconSize: [30, 40], iconAnchor: [15, 39] }));
   const tagBtn = s => `<button style="background:${COLORS[s] || '#9ca3af'}" class="${LIGHT.includes(s) ? 'light' : ''}">${s}</button>`;
-  const SEND_MS = 60000;
+  const SEND_MS = 120000; // 位置を送る間隔：2分（携帯を軽くするため。2026-12-19 までは1分）
 
   const AGENT = '' === 'agent'; // 代理店用（dairiten.html）：地図だけ。メニューへ戻らない・名前は一覧から選ぶ
   if (AGENT) { document.querySelector('.lf-back').remove(); document.querySelectorAll('#who .free').forEach(e => e.remove()); }
@@ -674,31 +674,63 @@
   $('onClose').onclick = () => $('onPanel').classList.remove('open');
 
   // ===== 自分の位置（画面を開いている間ずっと見る。送るのは出勤中だけ） =====
+  // 携帯を軽くする（2026-12-19）：地図が見えていないとき（カウンター・商談予定・ホーム・KPIを見ているとき）は
+  // 位置を大まかに取り、地図の描き直しと「画面を暗くしない」を止める。位置を送るのは同じ間隔のまま
+  function shown() {
+    if (document.visibilityState !== 'visible') return false;
+    try { const f = window.frameElement; if (f && f.style.display === 'none') return false; } catch (e) {} // 本社：下のタブで別の画面を見ている
+    if (AGENT) {
+      const vis = id => { const e = document.getElementById(id); return e && getComputedStyle(e).display !== 'none'; };
+      const t = document.querySelector('#agTabs .on');
+      if (vis('agHome') || vis('agKpi') || (t && t.dataset.t !== 'map')) return false;
+    }
+    return true;
+  }
+  let watchId = null, watchHi = null, meDrawn = false, lastPeople = null, lastCoords = null;
+  function drawMe() {
+    if (!pos) return;
+    const first = !meDrawn; meDrawn = true;
+    meDot.setLatLng([pos.lat, pos.lng]).addTo(map);
+    meAcc.setLatLng([pos.lat, pos.lng]).setRadius(pos.acc).addTo(map);
+    if (first || follow) map.setView([pos.lat, pos.lng], first ? Math.max(16, map.getZoom()) : map.getZoom());
+    const c = lastCoords;
+    if (heading == null || !oriOn) { if (c && c.heading != null && c.speed > 1) setHeading(c.heading); else setHeading(heading); } // 歩いているときは進む向き
+    setFollow(follow);
+  }
   function watch() {
     if (!navigator.geolocation) { setState('このスマホでは位置情報が使えません'); return; }
-    navigator.geolocation.watchPosition(p => {
-      const first = !pos;
+    const hi = shown();
+    if (watchId != null && hi === watchHi) return;
+    if (watchId != null) navigator.geolocation.clearWatch(watchId);
+    watchHi = hi;
+    watchId = navigator.geolocation.watchPosition(p => {
       pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
-      meDot.setLatLng([pos.lat, pos.lng]).addTo(map);
-      meAcc.setLatLng([pos.lat, pos.lng]).setRadius(pos.acc).addTo(map);
-      if (first || follow) map.setView([pos.lat, pos.lng], first ? Math.max(16, map.getZoom()) : map.getZoom());
-      if (heading == null || !oriOn) { if (p.coords.heading != null && p.coords.speed > 1) setHeading(p.coords.heading); else setHeading(heading); } // 歩いているときは進む向き
-      setFollow(follow);
+      lastCoords = p.coords;
+      if (shown()) drawMe();
       if (on && Date.now() - lastSent >= SEND_MS) tick();
       setState();
     }, e => setState(e.code === 1 ? '位置情報が許可されていません（設定 → Safari（またはChrome）→ 位置情報 → 許可）' : '位置を取得できません'),
-    { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
+    hi ? { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 } : { enableHighAccuracy: false, maximumAge: 60000, timeout: 60000 });
   }
+  let wasShown = null;
+  function checkShown() {
+    const v = shown();
+    if (v === wasShown) return;
+    wasShown = v;
+    watch(); keepAwake();
+    if (v) { map.invalidateSize(); drawMe(); if (lastPeople) drawPeople(lastPeople); }
+  }
+  setInterval(checkShown, 3000);
   $('meBtn').onclick = () => { startCompass(true); setFollow(true); if (pos) map.setView([pos.lat, pos.lng], Math.max(map.getZoom(), 16)); };
 
-  // ===== 1分ごと：位置を送って、ピンとみんなの位置をもらう =====
+  // ===== 2分ごと：位置を送って、ピンとみんなの位置をもらう =====
   function tick() {
     if (!me) return;
     lastSent = Date.now();
     run('mPing', me, on && pos ? pos : null, ver).then(show).catch(e => setState('通信できません：' + e.message));
     flush();
   }
-  // 50人が同じ秒に送らないように、最初の1分の中でずらしてから1分ごと
+  // 50人が同じ秒に送らないように、最初の2分の中でずらしてから2分ごと
   setTimeout(() => { tick(); setInterval(tick, SEND_MS); }, Math.random() * SEND_MS);
 
   function show(d) {
@@ -706,16 +738,20 @@
     if (d.reset) { pins = []; tiles.clear(); ver = ''; drawPins(); savePins(); loadArea(); } // 長く開いていなかったので読み込み直す
     else if (d.changes) { applyChanges(d.changes); ver = d.ver; savePins(); }
     onPeople = d.people || []; drawOnBtn(); if ($('onPanel').classList.contains('open')) drawOnList();
-    peopleLayer.clearLayers();
-    d.people.filter(p => p.name !== me).forEach(p => {
-      const icon = L.divIcon({ className: '', iconSize: [0, 0], iconAnchor: [0, 34],
-        html: `<div class="person${p.live ? '' : ' old'}" style="transform:translateX(-50%)"><b>${esc(p.name)} ${ago(p.at)}</b><i></i></div>` });
-      L.marker([p.lat, p.lng], { icon, zIndexOffset: 1000 }).addTo(peopleLayer);
-    });
+    lastPeople = d.people || [];
+    if (shown()) drawPeople(lastPeople);
     $('clockBtn').textContent = on ? '退勤' : '出勤';
     $('clockBtn').classList.toggle('on', on);
     keepAwake();
     setState();
+  }
+  function drawPeople(people) {
+    peopleLayer.clearLayers();
+    people.filter(p => p.name !== me).forEach(p => {
+      const icon = L.divIcon({ className: '', iconSize: [0, 0], iconAnchor: [0, 34],
+        html: `<div class="person${p.live ? '' : ' old'}" style="transform:translateX(-50%)"><b>${esc(p.name)} ${ago(p.at)}</b><i></i></div>` });
+      L.marker([p.lat, p.lng], { icon, zIndexOffset: 1000 }).addTo(peopleLayer);
+    });
   }
 
   // ===== 見ている地域のピンだけ読む（地域＝約10km四方。ピンが何万本になっても速さが変わらない） =====
@@ -828,17 +864,17 @@
       .catch(e => { busy(false); alert(e.message); });
   };
 
-  // 出勤中は画面が暗くならないようにする（画面ロックで位置の送信が止まるため。対応していないスマホでは何もしない）
+  // 出勤中で地図を見ているときは画面が暗くならないようにする（2026-12-19 から地図を見ているときだけ。画面ロックで位置の送信が止まるため。対応していないスマホでは何もしない）
   async function keepAwake() {
     try {
-      if (on && !wake && 'wakeLock' in navigator && document.visibilityState === 'visible') {
+      if (on && !wake && 'wakeLock' in navigator && shown()) {
         wake = await navigator.wakeLock.request('screen');
         wake.addEventListener('release', () => { wake = null; });
       }
-      if (!on && wake) { wake.release(); wake = null; }
+      if ((!on || !shown()) && wake) { wake.release(); wake = null; }
     } catch (e) {}
   }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); tick(); } });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { checkShown(); keepAwake(); tick(); } else checkShown(); });
 
   // ===== 名前 =====
   let names = [], kyushu = [], groups = [];
