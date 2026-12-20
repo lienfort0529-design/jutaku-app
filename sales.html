@@ -253,7 +253,7 @@
         var s = t.nodeValue, k = s.trim(), p = t.parentNode;
         if (!k || !map[k] || !p || SKIP[p.nodeName] || (p.closest && p.closest('[contenteditable]'))) return;
         if (p.nodeName === 'OPTION' && !p.hasAttribute('value')) p.setAttribute('value', k); // 値は短い名前のまま
-        t.nodeValue = s.replace(k, map[k]);
+        const v = s.replace(k, map[k]); if (v !== s) t.nodeValue = v; // 同じ名前に置きかえると止まらない繰り返しになり画面が固まるので、変わるときだけ（2026-12-20）
       });
     }
     var busy = false;
