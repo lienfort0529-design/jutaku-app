@@ -347,23 +347,23 @@
     var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
     var yen = function (v) { return '¥' + Math.round(v).toLocaleString(); };
     var num = function (v) { return Math.round(v).toLocaleString(); };
-    function line(label, v, goal, fmt, unit) {
+    function line(label, v, goal, fmt, unit, sj) { // sj：うち催事のアポ（2026-12-22）
       v = Number(v) || 0;
-      if (!goal) return '<div class="gl"><span class="gk">' + label + '</span><b class="gv none">目標なし</b><span></span><small>' + fmt(v) + unit + '</small></div>';
+      if (!goal) return '<div class="gl"><span class="gk">' + label + '</span><b class="gv none">目標なし</b><span></span><small>' + fmt(v) + unit + (sj ? '（うち催事' + sj + '）' : '') + '</small></div>';
       var left = goal - v, p = v / goal, done = left <= 0 ? ' done' : '';
       return '<div class="gl"><span class="gk">' + label + '</span>' + (done ? '<b class="gv done">達成！</b>' : '<b class="gv"><em>あと</em>' + fmt(left) + unit + '</b>') +
         '<span class="gp' + done + '">' + (Math.floor(p * 1000) / 10) + '%</span>' +
         '<div class="gb"><i class="' + done + '" style="width:' + Math.min(100, Math.max(0, p * 100)) + '%"></i></div>' +
-        '<small>' + fmt(v) + unit + ' ／ ' + fmt(goal) + unit + '</small></div>';
+        '<small>' + fmt(v) + unit + (sj ? '（うち催事' + sj + '）' : '') + ' ／ ' + fmt(goal) + unit + '</small></div>';
     }
     function draw(d) {
       if (!d || !d.team) return;
       var T = d.team, me = store('kpiMe') || '';
       var h = '<div class="gbox"><div class="gh"><b>' + d.month + '月 チーム</b><span>TO GOAL</span></div>' +
-        line('売上', T.sales, T.salesGoal, yen, '') + line('件数', T.count, T.countGoal, num, '件') + line('アポ', T.apo, T.apoGoal, num, '件') + '</div>';
+        line('売上', T.sales, T.salesGoal, yen, '') + line('件数', T.count, T.countGoal, num, '件') + line('アポ', T.apo, T.apoGoal, num, '件', T.apoSaiji) + '</div>';
       var c = me && d.closers.filter(function (x) { return x.name === me; })[0], a = me && d.apos.filter(function (x) { return x.name === me; })[0];
       if (c || a) h += '<div class="gbox"><div class="gh"><b>' + esc(me) + '</b><span>MY GOAL</span></div>' +
-        (c ? line('売上', c.sales, c.salesGoal, yen, '') + line('件数', c.count, c.countGoal, num, '件') : '') + (a ? line('アポ', a.a, a.goal, num, '件') : '') + '</div>';
+        (c ? line('売上', c.sales, c.salesGoal, yen, '') + line('件数', c.count, c.countGoal, num, '件') : '') + (a ? line('アポ', a.a, a.goal, num, '件', a.sa) : '') + '</div>';
       else h += '<div class="ghint">' + (me ? esc(me) + ' さんの目標はまだありません' : 'KPI・ランキングの「自分の成績」で名前を選ぶと、自分の「あと」も出ます') + '</div>';
       box.innerHTML = h;
     }

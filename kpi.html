@@ -392,8 +392,9 @@
     });
     return c;
   }
-  function goalCard(title, v, goal, fmt) {
-    const c = card(title);
+  const saijiIn = (g, x) => [g, x.sa ? 'うち催事' + x.sa : ''].filter(Boolean).join('・'); // アポ数のうち催事の分（2026-12-22）
+  function goalCard(title, v, goal, fmt, sub) {
+    const c = card(title, sub);
     c.insertAdjacentHTML('beforeend', '<div class="big">' + fmt(v) + '</div><div class="sub">目標 ' + fmt(goal) + '（' + pct(rate(v, goal)) + '）</div>' + barHtml(v, goal));
     return c;
   }
@@ -429,14 +430,14 @@
     g.appendChild(ranking('クローザー 売上', D.closers.map(x => ({ name: x.name, v: x.sales })), yen));
     g.appendChild(ranking('クローザー 契約件数', D.closers.map(x => ({ name: x.name, v: x.count })), v => v + '件'));
     { // アポ数の全員（フル・スポット・インターン・代理店をまとめた）。上に全員の合計（2026-12-19）
-      const all = D.apos.filter(x => x.name), sum = all.reduce((t, x) => t + (Number(x.a) || 0), 0);
-      g.appendChild(ranking('アポ数（全員）', all.map(x => ({ name: x.name, group: x.group, v: Number(x.a) || 0 })), v => v + '件', '今月・全員の合計 ' + sum + '件'));
+      const all = D.apos.filter(x => x.name), sum = all.reduce((t, x) => t + (Number(x.a) || 0), 0), sj = all.reduce((t, x) => t + (x.sa || 0), 0);
+      g.appendChild(ranking('アポ数（全員）', all.map(x => ({ name: x.name, group: saijiIn(x.group, x), v: Number(x.a) || 0 })), v => v + '件', '今月・全員の合計 ' + sum + '件' + (sj ? '（うち催事' + sj + '）' : '')));
     }
     ['フル', 'スポット', 'インターン', '代理店'].forEach(gr => { // 代理店は 2026-12-19 から
       const l = D.apos.filter(x => x.group === gr);
-      if (l.length) g.appendChild(ranking('アポ数（' + gr + '）', l.map(x => ({ name: x.name, v: x.a })), v => v + '件', '今月'));
+      if (l.length) g.appendChild(ranking('アポ数（' + gr + '）', l.map(x => ({ name: x.name, group: saijiIn('', x), v: x.a })), v => v + '件', '今月'));
     });
-    if (D.week) g.appendChild(ranking('今週のアポ数', D.week.players.map(x => ({ name: x.name, group: x.group, v: x.a })), v => v + '件', D.week.label));
+    if (D.week) g.appendChild(ranking('今週のアポ数', D.week.players.map(x => ({ name: x.name, group: saijiIn(x.group, x), v: x.a })), v => v + '件', D.week.label));
     g.appendChild(ranking('アポインター 売上', D.apSales.map(x => ({ name: x.name, v: x.sales })), yen, '成約したお客様のアポ'));
     g.appendChild(ranking('叩き数', D.players.map(x => ({ name: x.name, group: x.group, v: x.k })), v => v + '軒'));
     if (D.agentCompanies && D.agentCompanies.length) { // 代理店の会社ごと（2026-12-19）
@@ -470,7 +471,7 @@
     const p = D.players.find(x => x.name === me), a = D.apos.find(x => x.name === me), c = D.closers.find(x => x.name === me);
     const s = D.apSales.find(x => x.name === me), t = D.todayPlayers.find(x => x.name === me), w = D.week && D.week.players.find(x => x.name === me);
     if (c) { g.appendChild(goalCard('売上（クローザー）', c.sales, c.salesGoal, yen)); g.appendChild(goalCard('契約件数', c.count, c.countGoal, v => v == null ? '-' : v + '件')); }
-    if (a) g.appendChild(goalCard('アポ数', a.a, a.goal, v => v == null ? '-' : v + '件'));
+    if (a) g.appendChild(goalCard('アポ数', a.a, a.goal, v => v == null ? '-' : v + '件', a.sa ? 'うち催事 ' + a.sa + '件' : ''));
     if (a && (a.ry != null || a.ka != null)) {
       // 両面・片面のアポと、そこから商談に入った数（不在・フロントアウト以外）
       const k = card('両面・片面（' + D.month + '月）'), n = v => Number(v) || 0;
@@ -482,7 +483,7 @@
       const k = card('叩き（' + D.month + '月）');
       k.insertAdjacentHTML('beforeend', '<div class="kv"><span>叩き数</span><b>' + p.k + '軒</b><span>対面数</span><b>' + p.t + '</b><span>アポ</span><b>' + p.a + '件</b>' +
         '<span>対面率</span><b>' + pct(rate(p.t, p.k)) + '</b><span>対面からのアポ率</span><b>' + pct(rate(p.a, p.t)) + '</b>' +
-        (w ? '<span>今週のアポ</span><b>' + w.a + '件</b>' : '') + (t ? '<span>今日</span><b>叩き' + t.k + '・アポ' + t.a + '</b>' : '') +
+        (w ? '<span>今週のアポ</span><b>' + w.a + '件' + (w.sa ? '（うち催事' + w.sa + '）' : '') + '</b>' : '') + (t ? '<span>今日</span><b>叩き' + t.k + '・アポ' + t.a + (t.sa ? '（うち催事' + t.sa + '）' : '') + '</b>' : '') +
         ((gl => gl ? '<span>今日の目標</span><b>叩き' + gl.k + '・対面' + gl.t + '・アポ' + gl.a + '</b>' : '')((D.goals || []).find(x => x.name === me))) + '</div>');
       g.appendChild(k);
     }
@@ -584,7 +585,7 @@
       const rc = own(pa && rate(pa.c, pa.s), team.close), rm = own(pa && rate(pa.s, pa.a), team.meet);
       const s0 = st('成約', '件', a ? num(a.c) : null); s0.goal = a ? (num(a.cg) != null ? num(a.cg) : num(a.cg2)) : null;
       m.appendChild(gyakuCard('p:' + me, me + '（叩き）', [s0, st('有効商談', '件', a ? num(a.s) : null, L.close, rc[0], rc[1]),
-        st('アポ', '件', p ? p.a : a.a, L.meet, rm[0], rm[1]), st('対面', '件', p ? p.t : null, L.apo, ra[0], ra[1]), st('叩き', '軒', p ? p.k : null, L.face, rf[0], rf[1])],
+        st('アポ', '件', p ? p.a : a.a - (a.sa || 0), L.meet, rm[0], rm[1]), st('対面', '件', p ? p.t : null, L.apo, ra[0], ra[1]), st('叩き', '軒', p ? p.k : null, L.face, rf[0], rf[1])],
         workDays((a && a.group) || (p && p.group) || '', pa ? (num(pa.wd) || 0) + (num(pa.we) || 0) || num(pa.wa) || 0 : 0)));
     }
     if (!m.children.length) m.insertAdjacentHTML('beforeend', '<div class="note">' + esc(me) + ' さんの目標・数字はまだありません</div>');
