@@ -320,7 +320,7 @@
   const N = v => Number(v).toLocaleString();
   const day = s => s ? Number(s.slice(5, 7)) + '/' + Number(s.slice(8, 10)) : '';
   const when = (s, y) => s ? (y ? s.slice(0, 4) + '/' : '') + day(s) + ' ' + s.slice(11) : '';
-  const PH_MAX = 6, KINDS = ['給油', '修理', '違反', 'その他'];
+  const PH_MAX = 6, KINDS = ['給油', '修理', '違反', 'その他'], BASES = ['関西', '関東'];
   let D = null, busy = false;
   const admin = () => store('jAdmin') || '';
   const me = () => $('me').value;
@@ -356,8 +356,8 @@
   }
   function render() {
     names();
-    const b = store('carBase') || '全部', my = me();
-    $('base').innerHTML = ['全部', '本社', '九州'].map(x => '<button class="' + (x === b ? 'on' : '') + '" aria-pressed="' + (x === b) + '">' + x + '</button>').join('');
+    const b = BASES.includes(store('carBase')) ? store('carBase') : '全部', my = me();
+    $('base').innerHTML = ['全部'].concat(BASES).map(x => '<button class="' + (x === b ? 'on' : '') + '" aria-pressed="' + (x === b) + '">' + x + '</button>').join('');
     const cars = D.cars.filter(c => b === '全部' || c.base === b).sort((a, c) => (my && c.user === my) - (my && a.user === my) || !!a.off - !!c.off);
     $('list').innerHTML = cars.map(c => {
       const mine = c.user && c.user === my;
@@ -527,10 +527,10 @@
 
   // 車の登録・変更（管理者）
   function formCar(c) {
-    const v = c || { base: '本社' };
+    const v = c || { base: BASES[0] };
     const f = (id, label, type, val) => '<div><label for="' + id + '">' + label + '</label><input id="' + id + '" ' + (type === 'num' ? 'inputmode="numeric"' : 'type="' + type + '"') + ' autocomplete="off" value="' + esc(val) + '"></div>';
     pane(c ? c.name + ' を直す' : '車を登録', f('vName', '車名', 'text', v.name) + f('vPlate', 'ナンバー', 'text', v.plate) +
-      '<label for="vBase">拠点</label><select id="vBase"><option>本社</option><option>九州</option></select>' + f('vKm', '今の走行距離（km）', 'num', v.km) +
+      '<label for="vBase">拠点</label><select id="vBase">' + BASES.map(x => '<option>' + x + '</option>').join('') + '</select>' + f('vKm', '今の走行距離（km）', 'num', v.km) +
       '<div class="two2">' + f('vShaken', '車検の期限', 'date', v.shaken) + f('vHoken', '保険の期限', 'date', v.hoken) + f('vOil', '次のオイル交換日', 'date', v.oil) + f('vOilKm', 'または 次は何kmで', 'num', v.oilKm) + '</div>' +
       '<label for="vMemo">メモ（全員に見えます）</label><textarea id="vMemo" maxlength="500">' + esc(v.memo) + '</textarea>' +
       (c ? '<label class="chk"><input type="checkbox" id="vOff"' + (c.off ? ' checked' : '') + '>使用終了にする（一覧から外す。記録は残ります）</label>' : '') +
