@@ -473,6 +473,11 @@
     const s = D.apSales.find(x => x.name === me), t = D.todayPlayers.find(x => x.name === me), w = D.week && D.week.players.find(x => x.name === me);
     if (c) { g.appendChild(goalCard('売上（クローザー）', c.sales, c.salesGoal, yen)); g.appendChild(goalCard('契約件数', c.count, c.countGoal, v => v == null ? '-' : v + '件')); }
     if (a) g.appendChild(goalCard('アポ数', a.a, a.goal, v => v == null ? '-' : v + '件', a.sa ? 'うち催事 ' + a.sa + '件' : ''));
+    if (a && (a.yt != null || a.ng != null)) { // アポインター表の「商談予定」（まだ結果が出ていない予定）と「アポ、前確NG」（2026-12-23）
+      const k = card('商談予定とNG（' + D.month + '月）');
+      k.insertAdjacentHTML('beforeend', '<div class="kv"><span>残りの商談予定</span><b>' + (a.yt || 0) + '件</b><span>アポ、前確NG</span><b>' + (a.ng || 0) + '件</b></div>');
+      g.appendChild(k);
+    }
     if (a && (a.ry != null || a.ka != null)) {
       // 両面・片面のアポと、そこから商談に入った数（不在・フロントアウト以外）
       const k = card('両面・片面（' + D.month + '月）'), n = v => Number(v) || 0;
