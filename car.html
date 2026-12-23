@@ -474,7 +474,7 @@
       if (!q('.empty')) return; // 読み込み中に閉じた
     }
     const L = given;
-    pane(c.name + ' の記録', (L.admin ? '<button class="b full" id="lCar">車の登録内容・期限を直す</button>' : '') +
+    pane(c.name + ' の記録', '<button class="b full" id="lCar">車の登録内容・期限を直す</button>' +
       '<button class="b p full" id="lAdd">＋ ' + (L.admin ? '給油・費用を入れる' : '給油を入れる') + '</button>' +
       (L.admin ? '<div class="sec">月ごとの費用</div>' + (L.months.length ? '<div class="card scr"><table class="mt"><tr><th>月</th><th>合計</th>' + KINDS.map(k => '<th>' + k + '</th>').join('') + '</tr>' +
         L.months.map(m => '<tr><td>' + m.month.replace('-', '/') + '</td><td class="num"><b>' + N(m.total) + '円</b></td>' + KINDS.map(k => '<td class="num">' + (m[k] ? N(m[k]) + '円' : '-') + '</td>').join('') + '</tr>').join('') + '</table></div>' : '<div class="empty">まだありません</div>') : '') +
@@ -484,7 +484,7 @@
         '<div class="r2 num">' + when(r.from, 1) + ' 〜 ' + when(r.to) + (r.km1 !== '' ? '　メーター ' + N(r.km1) + 'km' : '') + '</div>' + (r.by && r.by !== r.name ? '<div class="r2">返した人：' + nm(r.by) + '</div>' : '') +
         (r.memo ? '<p>' + esc(r.memo) + '</p>' : '') + (r.photos.length ? '<div class="ph6">' + r.photos.map((p, i) => '<button data-r="' + esc(r.id) + '" data-p="' + esc(p) + '">写真' + (i + 1) + '</button>').join('') + '</div>' : '') + '</div>').join('') || '<div class="empty">まだありません</div>'));
     q('#lAdd').onclick = () => formCost(c, L, null);
-    if (q('#lCar')) q('#lCar').onclick = () => formCar(D.cars.find(x => x.id === c.id) || c);
+    q('#lCar').onclick = () => formCar(D.cars.find(x => x.id === c.id) || c);
     q('.in').onclick = async e => {
       const k = e.target.closest('[data-k]'), p = e.target.closest('[data-p]');
       if (k) formCost(c, L, L.costs.find(x => x.id === k.dataset.k));
@@ -524,7 +524,7 @@
     if (x) q('#cDel').onclick = () => { if (confirm('この記録を取り消しますか？')) save(q('#cDel'), true); };
   }
 
-  // 車の登録・変更（管理者）
+  // 車の登録・変更（全員）
   function formCar(c) {
     const v = c || { base: BASES[0] };
     const f = (id, label, type, val) => '<div><label for="' + id + '">' + label + '</label><input id="' + id + '" ' + (type === 'num' ? 'inputmode="numeric"' : 'type="' + type + '"') + ' autocomplete="off" value="' + esc(val) + '"></div>';
@@ -532,14 +532,17 @@
       '<label for="vBase">拠点</label><select id="vBase">' + BASES.map(x => '<option>' + x + '</option>').join('') + '</select>' + f('vKm', '今の走行距離（km）', 'num', v.km) +
       '<div class="two2">' + f('vShaken', '車検の期限', 'date', v.shaken) + f('vHoken', '保険の期限', 'date', v.hoken) + f('vOil', '次のオイル交換日', 'date', v.oil) + f('vOilKm', 'または 次は何kmで', 'num', v.oilKm) + '</div>' +
       '<label for="vMemo">メモ（全員に見えます）</label><textarea id="vMemo" maxlength="500">' + esc(v.memo) + '</textarea>' +
-      (c ? '<label class="chk"><input type="checkbox" id="vOff"' + (c.off ? ' checked' : '') + '>使用終了にする（一覧から外す。記録は残ります）</label>' : '') +
+      (c ? '<label class="chk"><input type="checkbox" id="vOff"' + (c.off ? ' checked' : '') + '>使用終了にする（一覧から外す。戻せるのは管理者だけ）</label>' : '') +
       '<div class="err" id="vErr" role="alert"></div><button class="b p full" id="vGo">保存</button>');
     q('#vBase').value = v.base;
-    q('#vGo').onclick = () => act(q('#vGo'), q('#vErr'), '保存中…', async () => {
+    q('#vGo').onclick = () => {
+      if (c && !c.off && q('#vOff').checked && !confirm(c.name + ' を使用終了にして、一覧から外しますか？')) return;
+      act(q('#vGo'), q('#vErr'), '保存中…', async () => {
       const g = id => q('#' + id).value;
-      take(await run('carSave', { id: c ? c.id : '', name: g('vName'), plate: g('vPlate'), base: g('vBase'), km: g('vKm'), shaken: g('vShaken'), hoken: g('vHoken'), oil: g('vOil'), oilKm: g('vOilKm'), memo: g('vMemo'), off: !!(q('#vOff') && q('#vOff').checked) }, admin()));
-      close(); setMsg('保存しました');
-    });
+      take(await run('carSave', { id: c ? c.id : '', name: g('vName'), plate: g('vPlate'), base: g('vBase'), km: g('vKm'), km0: c ? c.km : undefined, shaken: g('vShaken'), hoken: g('vHoken'), oil: g('vOil'), oilKm: g('vOilKm'), memo: g('vMemo'), off: !!(q('#vOff') && q('#vOff').checked) }, admin()));
+      close(); setMsg('保存しました'); scrollTo(0, 0);
+      });
+    };
   }
 
   try { const c = JSON.parse(store('carCache') || 'null'); if (c) { D = c; render(); } } catch (e) {}
