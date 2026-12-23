@@ -309,7 +309,7 @@
   </div>
   <div id="msg" role="status">読み込み中…</div>
   <div id="list"></div>
-  <button class="b full hide" id="addCar">＋ 車を登録</button>
+  <button class="b full" id="addCar">＋ 車を登録</button>
   <div id="adBox"></div>
   <div id="pane" class="pane hide"></div>
   <div id="big" class="hide"></div>
@@ -368,8 +368,7 @@
         (c.memo ? '<div class="plate" style="white-space:pre-wrap">' + esc(c.memo) + '</div>' : '') +
         '<div class="acts">' + (c.off ? '<span></span>' : c.user ? '<button class="b ' + (mine ? 'p' : '') + '" data-a="ret">' + (mine ? '返す' : '代わりに返す') + '</button>' : '<button class="b p" data-a="ride">乗る</button>') +
         '<button class="b" data-a="log">記録</button></div></div>';
-    }).join('') || '<div class="empty">' + (D.cars.length ? 'この拠点の車はまだありません' : '車がまだ登録されていません。<br>管理者が「車を登録」から入れてください') + '</div>';
-    $('addCar').classList.toggle('hide', !D.admin);
+    }).join('') || '<div class="empty">' + (D.cars.length ? 'この拠点の車はまだありません' : '車がまだ登録されていません。<br>下の「車を登録」から入れてください') + '</div>';
     $('adBox').innerHTML = D.admin ? '<button class="b" id="adOut">管理者をやめる</button>'
       : '<button class="b" id="adIn">管理者</button><div id="adForm" class="hide"><label for="adPass">管理者の合言葉</label><input id="adPass" type="password"><button class="b p full" id="adGo">入る</button></div>';
   }
