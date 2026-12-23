@@ -51,8 +51,9 @@
   .tbl.sheetT { overflow: auto; max-height: calc(100vh - 130px); }
   .sheetT table { border-collapse: separate; border-spacing: 0; font-size: 14px; }
   .sheetT th, .sheetT td { padding: 9px 10px; }
-  .sheetT th { background: #18202e !important; color: #fff !important; vertical-align: bottom; z-index: 3; }
-  .sheetT th:first-child { background: #18202e !important; z-index: 4; font-size: 13px; }
+  .sheetT th { background: #18202e !important; color: #fff !important; vertical-align: bottom; z-index: 3; top: -1px; }
+  .sheetT th:first-child, .sheetT td:first-child { left: -1px; }
+  .tbl.sheetT th:first-child { background: #18202e !important; z-index: 4; font-size: 13px; }
   .sheetT th i { display: inline-block; font-style: normal; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 9px; margin-bottom: 3px; background: #5b6577; color: #fff; }
   .sheetT th i.g0 { background: #2a56a8; } .sheetT th i.g1 { background: #1a7340; } .sheetT th i.g2 { background: #9a4b00; }
   .sheetT tr.band td, .sheetT tr.band td:first-child { background: var(--c) !important; color: #fff; font-weight: 700; font-size: 13px; padding: 6px 10px; text-align: left; border: 0; }
