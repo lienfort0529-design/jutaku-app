@@ -47,6 +47,7 @@
   .kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; font-size: 15px; }
   .kv span { color: #555; } .kv b { text-align: right; }
   .good { color: #1e8449; } .bad { color: #c0392b; }
+  .tpick { display: flex; gap: 8px; margin-bottom: 12px; } .tpick select { flex: 1; min-width: 0; padding: 10px; font-size: 16px; }
   .tbl { overflow-x: auto; background: #fff; border: 1px solid #e3e8f0; border-radius: 14px; }
   table { border-collapse: collapse; font-size: 13px; white-space: nowrap; width: 100%; }
   th, td { padding: 7px 9px; border-bottom: 1px solid #eef0f4; text-align: right; }
@@ -319,7 +320,7 @@
 <body>
   <header class="lf-bar"><a href="index.html" class="lf-back" aria-label="メニュー">‹</a><div class="lf-t"><small>LIEN FORT</small><b>KPI・ランキング</b></div></header>
   <div class="wrap">
-    <div class="tabs"><button data-v="rank" class="on">ランキング</button><button data-v="me">自分の成績</button><button data-v="gyaku">逆算</button><button data-v="saiji">催事</button><button data-v="yt">商談予定</button>
+    <div class="tabs"><button data-v="rank" class="on">ランキング</button><button data-v="me">自分の成績</button><button data-v="gyaku">逆算</button><button data-v="saiji">催事</button><button data-v="yt">商談予定</button><button data-v="tbl">表</button>
       <button data-v="list" class="ad hide">KPI一覧</button><button data-v="one" class="ad hide">KPI個人</button><a class="tablink" href="sales.html">売上 ›</a></div>
     <div class="seg" id="mon"><button data-p="0" class="on">今月</button><button data-p="1">先月</button></div>
     <div id="msg"></div>
@@ -363,9 +364,9 @@
     if (!D) return; // KPI の数字が届く前に押されたとき
     document.querySelectorAll('.tabs button').forEach(b => { b.classList.toggle('on', b.dataset.v === view); if (b.classList.contains('ad')) b.classList.toggle('hide', !D.admin); });
     document.querySelectorAll('#mon button').forEach(b => b.classList.toggle('on', Number(b.dataset.p) === prev));
-    $('mon').classList.toggle('hide', view === 'saiji' || !!MODE); // 催事は自分の期間（今月・先月・全期間）
+    $('mon').classList.toggle('hide', view === 'saiji' || view === 'tbl' || !!MODE); // 催事は自分の期間（今月・先月・全期間）
     $('view').innerHTML = '';
-    ({ rank: renderRank, me: renderMe, gyaku: renderGyaku, saiji: renderSaiji, yt: renderYt, list: renderList, one: renderOne, input: renderInput, member: renderMember })[view]();
+    ({ rank: renderRank, me: renderMe, gyaku: renderGyaku, saiji: renderSaiji, yt: renderYt, tbl: renderTable, list: renderList, one: renderOne, input: renderInput, member: renderMember })[view]();
     renderAdmin();
   }
 
@@ -961,6 +962,52 @@
     p.appendChild(col);
     bg.appendChild(p);
     document.body.appendChild(bg);
+  }
+
+  // ===== 表（全員・2026-12-23）：スプレッドシートのカウンター・アポインターと同じ並び（たてに項目、よこに名前） =====
+  const TB = { kind: 'ct', month: { ct: '', ap: '' }, block: 0, data: {}, err: '' };
+  function loadTable() {
+    const kind = TB.kind, month = TB.month[kind], key = kind + month;
+    TB.err = '';
+    google.script.run.withSuccessHandler(r => {
+      TB.data[key] = TB.data[kind + r.month] = r;
+      if (view === 'tbl') render();
+    }).withFailureHandler(e => { TB.err = e.message; if (view === 'tbl') render(); }).kpiTable(kind, month);
+  }
+  function renderTable() {
+    const v = $('view'), R = TB.data[TB.kind + TB.month[TB.kind]];
+    const seg = document.createElement('div');
+    seg.className = 'seg';
+    [['ct', 'カウンター'], ['ap', 'アポインター']].forEach(([k, t]) => {
+      const b = document.createElement('button');
+      b.textContent = t; b.className = TB.kind === k ? 'on' : '';
+      b.onclick = () => { TB.kind = k; TB.block = 0; render(); };
+      seg.appendChild(b);
+    });
+    v.appendChild(seg);
+    if (!R) {
+      v.insertAdjacentHTML('beforeend', '<div class="note">' + (TB.err ? 'エラー: ' + esc(TB.err) : '表を読み込み中…') + '</div>');
+      if (TB.err) TB.err = ''; else loadTable();
+      return;
+    }
+    const pick = document.createElement('div');
+    pick.className = 'tpick';
+    const sel = (label, list, on, fn) => {
+      const s = document.createElement('select');
+      s.setAttribute('aria-label', label);
+      s.innerHTML = list.map((x, i) => '<option value="' + i + '"' + (i === on ? ' selected' : '') + '>' + esc(x) + '</option>').join('');
+      s.onchange = () => fn(Number(s.value));
+      pick.appendChild(s);
+    };
+    sel('月', R.months.map(m => m.replace('カウンター', '')), R.months.indexOf(R.month), i => { TB.month[TB.kind] = R.months[i]; TB.block = 0; render(); });
+    if (R.blocks.length > 1) sel('期間', R.blocks.map(b => b.label), TB.block, i => { TB.block = i; render(); });
+    v.appendChild(pick);
+    const B = R.blocks[TB.block];
+    if (!B) { v.insertAdjacentHTML('beforeend', '<div class="note">表が見つかりません</div>'); return; }
+    v.insertAdjacentHTML('beforeend', '<div class="tbl sheetT"><table><tr><th>' + esc(B.label) + '</th>' +
+      B.names.map((n, i) => '<th>' + esc(n) + (B.groups[i] ? '<br><small>' + esc(B.groups[i]) + '</small>' : '') + '</th>').join('') + '</tr>' +
+      B.rows.map(r => '<tr><td>' + esc(r[0]) + '</td>' + r.slice(1).map(x => '<td>' + (x === '' ? '-' : esc(x)) + '</td>').join('') + '</tr>').join('') +
+      '</table></div><div class="note">スプレッドシートの表と同じ数字です（最大5分遅れます）。よこに動かすと全員見られます</div>');
   }
 
   // ===== KPI一覧（管理者） =====
