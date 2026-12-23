@@ -47,6 +47,18 @@
   .kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; font-size: 15px; }
   .kv span { color: #555; } .kv b { text-align: right; }
   .good { color: #1e8449; } .bad { color: #c0392b; }
+  /* 「表」タブ：名前の行と項目の列は固定、まとまりごとに色の帯（2026-12-23） */
+  .tbl.sheetT { overflow: auto; max-height: calc(100vh - 130px); }
+  .sheetT table { border-collapse: separate; border-spacing: 0; font-size: 14px; }
+  .sheetT th, .sheetT td { padding: 9px 10px; }
+  .sheetT th { background: #18202e !important; color: #fff !important; vertical-align: bottom; z-index: 3; }
+  .sheetT th:first-child { background: #18202e !important; z-index: 4; font-size: 13px; }
+  .sheetT th i { display: inline-block; font-style: normal; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 9px; margin-bottom: 3px; background: #5b6577; color: #fff; }
+  .sheetT th i.g0 { background: #2a56a8; } .sheetT th i.g1 { background: #1a7340; } .sheetT th i.g2 { background: #9a4b00; }
+  .sheetT tr.band td, .sheetT tr.band td:first-child { background: var(--c) !important; color: #fff; font-weight: 700; font-size: 13px; padding: 6px 10px; text-align: left; border: 0; }
+  .sheetT tr.key td { font-weight: 700; font-size: 15px; } .sheetT tr.key td:first-child { font-size: 14px; }
+  .sheetT td.sum { background: var(--pale); font-weight: 700; } .sheetT td.zero { color: var(--sub); }
+  .sheetT td.good { color: light-dark(#17693a, #8fdcae); font-weight: 700; } .sheetT td.bad { color: light-dark(#b03224, #ff9d92); font-weight: 700; }
   .tpick { display: flex; gap: 8px; margin-bottom: 12px; } .tpick select { flex: 1; min-width: 0; padding: 10px; font-size: 16px; }
   .tbl { overflow-x: auto; background: #fff; border: 1px solid #e3e8f0; border-radius: 14px; }
   table { border-collapse: collapse; font-size: 13px; white-space: nowrap; width: 100%; }
@@ -969,8 +981,8 @@
     document.body.appendChild(bg);
   }
 
-  // ===== 表（全員・2026-12-23）：スプレッドシートのカウンター・アポインターと同じ並び（たてに項目、よこに名前） =====
-  const TB = { kind: 'ct', month: { ct: '', ap: '' }, block: 0, data: {}, err: '' };
+  // ===== 表（全員・2026-12-23）：スプレッドシートのカウンター・アポインター・クローザーと同じ並び（たてに項目、よこに名前） =====
+  const TB = { kind: 'ct', month: { ct: '', ap: '', cl: '' }, block: 0, data: {}, err: '' };
   function loadTable() {
     const kind = TB.kind, month = TB.month[kind], key = kind + month;
     TB.err = '';
@@ -979,11 +991,41 @@
       if (view === 'tbl') render();
     }).withFailureHandler(e => { TB.err = e.message; if (view === 'tbl') render(); }).kpiTable(kind, month);
   }
+  // 項目のまとまり：この項目が出てきたら色の帯を入れる（その月に無い項目は飛ばす）
+  const TB_BANDS = {
+    ct: { 稼働数: ['訪問', '#2a56a8'], 叩き数: ['訪問', '#2a56a8'], インターホンNG: ['NG', '#a63a37'], アポ: ['アポ', '#1a7340'], 再訪: ['再訪・蓄ファ・対象外', '#8a5a00'] },
+    ap: { 平日出勤日数: ['出勤', '#566074'], 月間アポ目標: ['アポ', '#2a56a8'], 月間有効商談目標: ['有効商談', '#1f6f80'], 商談予定: ['商談予定・NG', '#8a5a00'], 商談数: ['商談予定・NG', '#8a5a00'],
+      対象外: ['商談の結果', '#6c4ab6'], 月間成約目標: ['成約', '#1a7340'], 両面アポ件数: ['両面・片面', '#566074'] },
+    cl: { 売上目標: ['売上', '#2a56a8'], 件数目標: ['件数', '#1a7340'], 商談数: ['商談', '#1f6f80'], キャンセル数: ['キャンセル・ローン否決', '#a63a37'], 成約率: ['率', '#6c4ab6'] },
+  };
+  const TB_KEY = { ct: ['叩き数', '対面数', 'アポ'], ap: ['現状アポ数', '現状有効商談数', '商談予定', '成約'], cl: ['現状', '商談数', '有効商談数'] };
+  // シートの文字を数に（¥・,・%・件 を外す）。数でなければ null
+  const tbNum = x => { const s = String(x).replace(/[¥,%件\s]/g, ''); return s === '' || isNaN(s) ? null : Number(s); };
+  function tableHtml(kind, B) {
+    const ti = B.names.indexOf('合計'), bands = TB_BANDS[kind], G = ['フル', 'スポット', 'インターン'];
+    let h = '<div class="tbl sheetT"><table><tr><th>' + esc(B.label) + '</th>' + B.names.map((n, i) => '<th>' +
+      (B.groups[i] ? '<i class="g' + G.indexOf(B.groups[i]) + '">' + esc(B.groups[i]) + '</i><br>' : '') + esc(n) + '</th>').join('') + '</tr>';
+    let band = '', goal = null;
+    B.rows.forEach(r => {
+      const label = r[0], v = r.slice(1), b = Object.hasOwn(bands, label) ? bands[label] : null;
+      if (b && b[0] !== band) { band = b[0]; h += '<tr class="band" style="--c:' + b[1] + '"><td>' + esc(band) + '</td><td colspan="' + v.length + '"></td></tr>'; }
+      if (/目標$/.test(label)) goal = v;
+      // 色：率を合計（チーム）と比べる。低いほど良い率・前月比・目標が無い人の達成率には付けない
+      const avg = /率$/.test(label) && !/NG率|失注率|対象外率/.test(label) && ti >= 0 && /%/.test(v[ti]) ? tbNum(v[ti]) : null;
+      h += '<tr' + (TB_KEY[kind].includes(label) ? ' class="key"' : '') + '><td>' + esc(label) + '</td>' + v.map((x, i) => {
+        const n = tbNum(x);
+        let c = i === ti ? 'sum' : n === 0 || n === null ? 'zero' : '';
+        if (i !== ti && avg !== null && n !== null && !(/達成率/.test(label) && goal && !tbNum(goal[i]))) c = n >= avg ? 'good' : 'bad';
+        return '<td class="' + c + '">' + (x === '' ? '-' : /^¥/.test(x) && n !== null ? man(n) : esc(x)) + '</td>';
+      }).join('') + '</tr>';
+    });
+    return h + '</table></div>';
+  }
   function renderTable() {
     const v = $('view'), R = TB.data[TB.kind + TB.month[TB.kind]];
     const seg = document.createElement('div');
     seg.className = 'seg';
-    [['ct', 'カウンター'], ['ap', 'アポインター']].forEach(([k, t]) => {
+    [['ct', 'カウンター'], ['ap', 'アポインター'], ['cl', 'クローザー']].forEach(([k, t]) => {
       const b = document.createElement('button');
       b.textContent = t; b.className = TB.kind === k ? 'on' : '';
       b.onclick = () => { TB.kind = k; TB.block = 0; render(); };
@@ -1009,10 +1051,7 @@
     v.appendChild(pick);
     const B = R.blocks[TB.block];
     if (!B) { v.insertAdjacentHTML('beforeend', '<div class="note">表が見つかりません</div>'); return; }
-    v.insertAdjacentHTML('beforeend', '<div class="tbl sheetT"><table><tr><th>' + esc(B.label) + '</th>' +
-      B.names.map((n, i) => '<th>' + esc(n) + (B.groups[i] ? '<br><small>' + esc(B.groups[i]) + '</small>' : '') + '</th>').join('') + '</tr>' +
-      B.rows.map(r => '<tr><td>' + esc(r[0]) + '</td>' + r.slice(1).map(x => '<td>' + (x === '' ? '-' : esc(x)) + '</td>').join('') + '</tr>').join('') +
-      '</table></div><div class="note">スプレッドシートの表と同じ数字です（最大5分遅れます）。よこに動かすと全員見られます</div>');
+    v.insertAdjacentHTML('beforeend', tableHtml(TB.kind, B) + '<div class="note">緑＝チーム全体の率以上、赤＝それより下（NG率・失注率・対象外率・前月比と、目標が無い人の達成率は色なし）。金額は万円（千円より下は四捨五入）。スプレッドシートより最大5分遅れます</div>');
   }
 
   // ===== KPI一覧（管理者） =====
