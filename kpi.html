@@ -470,9 +470,11 @@
 
   // チーム売上・契約件数のカード（2026-12-24 本人の指示）：取り消し後を大きく（目標の率とバーも）、取り消し前は下に小さく。k：'sales'・'count'
   function teamCard(title, k, goal, fmt) {
-    const all = D.apAll, before = D.team[k]; // apAll の無い古い数字（この端末に残っている分）のときは取り消し前だけ
-    const c = goalCard(D.month + '月 ' + title, all ? sum(all, k) : before, goal, fmt, all ? '取り消し後' : '取り消し前');
-    if (all) c.insertAdjacentHTML('beforeend', '<div class="sub" style="margin-top:8px">取り消し前 ' + fmt(before) + '（' + pct(rate(before, goal)) + '）</div>');
+    return afterCard(D.month + '月 ' + title, D.apAll ? sum(D.apAll, k) : null, D.team[k], goal, fmt);
+  }
+  function afterCard(title, after, before, goal, fmt) { // after が null（この端末に残っている古い数字）のときは取り消し前だけ
+    const c = goalCard(title, after == null ? before : after, goal, fmt, after == null ? '取り消し前' : '取り消し後');
+    if (after != null) c.insertAdjacentHTML('beforeend', '<div class="sub" style="margin-top:8px">取り消し前 ' + fmt(before) + '（' + pct(rate(before, goal)) + '）</div>');
     return c;
   }
 
@@ -488,8 +490,9 @@
       c.insertAdjacentHTML('beforeend', t ? '<div class="mvp"><div class="medal">MVP</div><div><div class="big">' + esc(t.name) + '</div><div class="sub">アポ ' + t.a + '件・叩き ' + t.k + '軒</div></div></div>' : '<div class="note">今日の記録はまだありません</div>');
       g.appendChild(c);
     }
-    g.appendChild(ranking('クローザー 売上', D.closers.map(x => ({ name: x.name, v: x.sales })), yen));
-    g.appendChild(ranking('クローザー 契約件数', D.closers.map(x => ({ name: x.name, v: x.count })), v => v + '件'));
+    const af = D.closers.some(x => x.countA != null), afSub = af ? '取り消し後' : '取り消し前'; // 2026-12-24 取り消し後で並べる
+    g.appendChild(ranking('クローザー 売上', D.closers.map(x => ({ name: x.name, v: af ? x.salesA : x.sales })), yen, afSub));
+    g.appendChild(ranking('クローザー 契約件数', D.closers.map(x => ({ name: x.name, v: af ? x.countA : x.count })), v => v + '件', afSub));
     { // アポ数の全員（フル・スポット・インターン・代理店をまとめた）。上に全員の合計（2026-12-19）
       const all = D.apos.filter(x => x.name), sum = all.reduce((t, x) => t + (Number(x.a) || 0), 0), sj = all.reduce((t, x) => t + (x.sa || 0), 0);
       g.appendChild(ranking('アポ数（全員）', all.map(x => ({ name: x.name, group: saijiIn(x.group, x), v: Number(x.a) || 0 })), v => v + '件', '今月・全員の合計 ' + sum + '件' + (sj ? '（うち催事' + sj + '）' : '')));
@@ -531,7 +534,7 @@
     g.className = 'grid';
     const p = D.players.find(x => x.name === me), a = D.apos.find(x => x.name === me), c = D.closers.find(x => x.name === me);
     const s = D.apSales.find(x => x.name === me), t = D.todayPlayers.find(x => x.name === me), w = D.week && D.week.players.find(x => x.name === me);
-    if (c) { g.appendChild(goalCard('売上（クローザー）', c.sales, c.salesGoal, yen)); g.appendChild(goalCard('契約件数', c.count, c.countGoal, v => v == null ? '-' : v + '件')); }
+    if (c) { g.appendChild(afterCard('売上（クローザー）', c.salesA, c.sales, c.salesGoal, yen)); g.appendChild(afterCard('契約件数', c.countA, c.count, c.countGoal, v => v == null ? '-' : v + '件')); }
     if (a) g.appendChild(goalCard('アポ数', a.a, a.goal, v => v == null ? '-' : v + '件', a.sa ? 'うち催事 ' + a.sa + '件' : ''));
     if (a && (a.yt != null || a.ng != null)) { // アポインター表の「商談予定」（まだ結果が出ていない予定）と「アポ、前確NG」（2026-12-23）
       const k = card('商談予定とNG（' + D.month + '月）');
