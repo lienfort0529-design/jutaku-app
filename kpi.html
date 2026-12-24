@@ -430,12 +430,49 @@
   }
   const dayMap = key => Object.fromEntries(Object.entries(D.days).map(([k, v]) => [k, v[key]]).filter(x => x[1]));
 
+  // ===== 部署ごと（2026-12-24 本人の指示：売上・件数もアポを取った人の部署で数える） =====
+  // 部署＝メンバーの「地域」（lfRegions）。表は api.js が開くたびに読んでこの端末に覚えるので、それを使う（なければ読む）
+  let REG = null;
+  function regions() {
+    try { const r = JSON.parse(store('lfRegions') || 'null'); if (r && Object.keys(r).length) return r; } catch (e) {}
+    if (REG) return REG;
+    REG = {};
+    google.script.run.withSuccessHandler(r => { REG = r || {}; if (view === 'rank') render(); }).withFailureHandler(() => {}).lfRegions();
+    return REG;
+  }
+  // 名前 → 部署。空白の違い（全角・半角・なし）と、名字だけの書き方（「西」＝「西 愛優」）も同じ人とみる。名字の人の部署が2つ以上あれば決めない
+  function deptOf(R) {
+    const flat = {}, sei = {};
+    Object.keys(R).forEach(n => {
+      if (!R[n]) return;
+      flat[n.replace(/\s/g, '')] = R[n];
+      const p = n.trim().split(/\s+/);
+      if (p.length > 1) (sei[p[0]] = sei[p[0]] || new Set()).add(R[n]);
+    });
+    return n => R[n] || flat[String(n).replace(/\s/g, '')] || (sei[n] && sei[n].size === 1 ? [...sei[n]][0] : '');
+  }
+  function deptCard() {
+    const dept = deptOf(regions()), agents = new Set(D.apos.filter(x => x.group === '代理店').map(x => x.name)), O = {}, T = { s: 0, c: 0, a: 0 };
+    const add = (name, k, v) => { v = Number(v) || 0; const d = dept(name) || (agents.has(name) ? '代理店' : '未設定'); (O[d] = O[d] || { s: 0, c: 0, a: 0 })[k] += v; T[k] += v; };
+    D.apSales.forEach(x => { add(x.name, 's', x.sales); add(x.name, 'c', x.count); });
+    D.apos.forEach(x => { if (x.name) add(x.name, 'a', x.a); });
+    const list = ['関西', '催事', '関東', '九州'].concat(['代理店', '未設定'].filter(d => O[d] && (O[d].s || O[d].c || O[d].a)));
+    const tr = (n, x, cl) => '<tr' + (cl ? ' class="' + cl + '"' : '') + '><td>' + n + '</td><td>' + yen(x.s) + '</td><td>' + x.c + '件</td><td>' + x.a + '件</td></tr>';
+    const c = card(D.month + '月 部署ごと', 'アポを取った人の部署'), ds = (D.team.sales || 0) - T.s, dc = (D.team.count || 0) - T.c;
+    c.style.gridColumn = '1 / -1';
+    c.insertAdjacentHTML('beforeend', '<div class="tbl"><table><tr><th>部署</th><th>売上</th><th>件数</th><th>アポ数</th></tr>' +
+      list.map(d => tr(d, O[d] || { s: 0, c: 0, a: 0 })).join('') + tr('合計', T, 'total') + '</table></div>' +
+      (ds || dc ? '<div class="sub" style="margin-top:8px">キャンセル・クーリングオフ・否決は入れていません（上のチーム売上との差 ' + yen(ds) + '・' + dc + '件）</div>' : ''));
+    return c;
+  }
+
   // ===== ランキング（全員） =====
   function renderRank() {
     const g = document.createElement('div');
     g.className = 'grid';
     g.appendChild(goalCard(D.month + '月 チーム売上', D.team.sales, D.team.salesGoal, yen)).classList.add('feature');
     g.appendChild(goalCard(D.month + '月 契約件数', D.team.count, D.team.countGoal, v => v == null ? '-' : v + '件'));
+    g.appendChild(deptCard());
     if (!D.prev) {
       const t = D.todayPlayers.slice().sort((a, b) => b.a - a.a || b.k - a.k)[0], c = card('今日のMVP', 'アポが一番多い人');
       c.insertAdjacentHTML('beforeend', t ? '<div class="mvp"><div class="medal">MVP</div><div><div class="big">' + esc(t.name) + '</div><div class="sub">アポ ' + t.a + '件・叩き ' + t.k + '軒</div></div></div>' : '<div class="note">今日の記録はまだありません</div>');
