@@ -314,6 +314,11 @@
     });
   })();
 </script>
+<style>
+  .yf { display: grid; gap: 10px; margin-top: 14px; } .yf label { font-size: 13px; color: var(--sub); }
+  .yf input { display: block; width: 100%; margin-top: 4px; padding: 12px; font-size: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); }
+  .yf button { padding: 13px; border: 0; border-radius: 12px; background: #2a56a8; color: #fff; font-size: 16px; font-weight: 700; } .yf button:disabled { opacity: .5; }
+</style>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
@@ -365,7 +370,7 @@
     document.querySelectorAll('#mon button').forEach(b => b.classList.toggle('on', Number(b.dataset.p) === prev));
     $('mon').classList.toggle('hide', view === 'saiji' || !!MODE); // 催事は自分の期間（今月・先月・全期間）
     $('view').innerHTML = '';
-    ({ rank: renderRank, me: renderMe, gyaku: renderGyaku, saiji: renderSaiji, list: renderList, one: renderOne, input: renderInput, member: renderMember })[view]();
+    ({ rank: renderRank, me: renderMe, gyaku: renderGyaku, saiji: renderSaiji, list: renderList, one: renderOne, input: renderInput, member: renderMember, year: renderYear })[view]();
     renderAdmin();
   }
 
@@ -990,6 +995,37 @@
     $('view').appendChild(g);
   }
 
+  // ===== 年間目標（2026-12-24）：1〜12月の売上の目標。見るのは全員、入れるのは管理者。ホームの見出しの右に「あと」が出る =====
+  let YR = null;
+  function loadYear() {
+    try { YR = (JSON.parse(store('homeCache') || 'null') || {}).year || null; } catch (e) {}
+    render();
+    google.script.run.withSuccessHandler(r => { store('homeCache', JSON.stringify(r)); YR = r.year; const x = $('yGoal'); if (view === 'year' && !(x && x.value !== x.dataset.old)) render(); })
+      .withFailureHandler(e => { $('msg').textContent = 'エラー: ' + e.message; }).homeData();
+  }
+  const okuman = v => (v >= 1e8 ? Math.floor(v / 1e8).toLocaleString() + '億' : '') + (Math.floor(v % 1e8 / 1e4) ? Math.floor(v % 1e8 / 1e4).toLocaleString() + '万' : '') + (v % 1e4 ? v % 1e4 : '') + '円';
+  function renderYear() {
+    if (!YR) { $('view').innerHTML = '<div class="note">読み込み中…</div>'; return; }
+    const c = card(YR.y + '年の年間目標', '1月〜12月の売上'), now = YR.goal || '';
+    c.insertAdjacentHTML('beforeend', '<div class="big">' + (YR.goal ? okuman(YR.goal) : 'まだ入っていません') + '</div><div class="sub">今の売上 ' + yen(YR.sales) + '（' + (YR.from < YR.to ? YR.from + '〜' : '') + YR.to + '月・取り消し後）' +
+      (YR.goal ? '<br>' + (YR.goal > YR.sales ? 'あと ' + yen(YR.goal - YR.sales) : '達成！') + '（' + pct(Math.floor(YR.sales / YR.goal * 1000) / 1000) + '）' : '') + '</div>' +
+      '<div class="yf"><label>目標（円）<input id="yGoal" inputmode="numeric" data-old="' + now + '" value="' + now + '" placeholder="例：1200000000"></label><div class="sub" id="yRead"></div>' +
+      (store('jAdmin') ? '' : '<label>管理者の合言葉<input id="yPass" type="password"></label>') + '<button id="yGo">保存</button></div>');
+    $('view').appendChild(c);
+    const n = () => { const s = $('yGoal').value.normalize('NFKC').replace(/[,\s円¥]/g, ''); return s === '' ? 0 : /^\d+$/.test(s) ? Number(s) : NaN; };
+    const read = () => { const v = n(); $('yRead').textContent = isNaN(v) ? '数字だけで入れてください' : v ? '＝ ' + okuman(v) : '空のまま保存すると、ホームの表示が消えます'; };
+    $('yGoal').oninput = read; read();
+    $('yGo').onclick = () => {
+      const v = n(), pass = store('jAdmin') || $('yPass').value.trim();
+      if (isNaN(v)) { $('msg').textContent = '目標は数字だけで入れてください'; return; }
+      if (!pass) { $('msg').textContent = '管理者の合言葉を入れてください'; return; }
+      $('yGo').disabled = true; $('msg').textContent = '保存中…';
+      google.script.run.withSuccessHandler(r => { store('jAdmin', pass); store('homeCache', JSON.stringify(r)); YR = r.year; render(); $('msg').textContent = '保存しました。ホームに出ます'; })
+        .withFailureHandler(e => { if (/管理者だけ/.test(e.message)) { store('jAdmin', null); render(); $('yGoal').value = v || ''; read(); $('msg').textContent = '管理者の合言葉が違います'; } else { $('yGo').disabled = false; $('msg').textContent = 'エラー: ' + e.message; } })
+        .yearGoalSave(pass, YR.y, v);
+    };
+  }
+
   // ===== 管理者 =====
   function renderAdmin() {
     const box = $('adminBox');
@@ -1033,9 +1069,9 @@
     $('mon').classList.add('hide');
     renderAdmin = () => { $('adminBox').innerHTML = ''; };
     if (MODE === 'settings') {
-      t.innerHTML = '<button data-v="input">入力</button><button data-v="member">メンバー</button><a class="tablink" href="agents.html">代理店 ›</a>';
+      t.innerHTML = '<button data-v="input">入力</button><button data-v="member">メンバー</button><button data-v="year">年間目標</button><a class="tablink" href="agents.html">代理店 ›</a>';
       view = store('setView') === 'member' ? 'member' : 'input';
-      t.querySelectorAll('button').forEach(b => b.onclick = () => { view = b.dataset.v; store('setView', view); if (view === 'input' ? I : MB) render(); else modeLoad(); });
+      t.querySelectorAll('button').forEach(b => b.onclick = () => { view = b.dataset.v; if (view === 'year') { $('msg').textContent = ''; loadYear(); return; } store('setView', view); if (view === 'input' ? I : MB) render(); else modeLoad(); });
     } else { view = MODE; t.classList.add('hide'); }
     modeLoad();
   } else load();
