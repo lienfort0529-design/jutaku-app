@@ -86,18 +86,26 @@
   @media (min-width: 760px) { .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; } .tiles a.app { min-height: 150px; padding: 20px; } }
   .note { margin-top: 22px; font-size: 12px; line-height: 1.7; }
   /* パソコンのホーム（2026-12-24 本人の選んだ形）：数字を横に3つ、その下に今日の商談とランキング。各画面へは左メニューから */
-  #pc { display: none; }
+  #pc, .pcHead { display: none; }
   @media (min-width: 1024px) {
     .tool, .rows, .rows ~ .note { display: none; }
-    .hero { padding: 26px 32px 28px; } .hero h1 { margin-top: 14px; } .htop .year { margin-right: 56px; } .year b { font-size: 28px; } .year div span { width: 150px; }
-    .goals { grid-template-columns: minmax(0, 1fr); margin-top: 22px; }
-    .gbox { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 14px; padding: 0; border: 0; background: none; box-shadow: none; }
-    .gbox .gh { grid-column: 1 / -1; margin: 0 2px; } .gh b { font-size: 16px; }
-    .gbox .gl { grid-template-columns: minmax(0, 1fr) auto; align-content: start; padding: 18px clamp(14px, 1.4vw, 20px); border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); }
-    .gl .gk, .gl small, .gl .gb { grid-column: 1 / -1; } .gl .gk { margin-bottom: 4px; } .gl .gv { font-size: clamp(17px, 1.7vw, 28px); white-space: nowrap; } .gl .gb { margin: 10px 0 8px; } .gl small { line-height: 1.6; }
+    /* 全体の数字を中心にする（2026-12-25 本人の指示）。自分の成績（.mine）はスマホだけ */
+    .mine, .ghint, .gbox .gh, .hero .logo, .htop h1, .htop p.en { display: none; }
+    .hero { padding: 16px 32px !important; } .hero::after { display: none; } .htop { align-items: center; min-height: 44px; }
+    .pcHead { display: block; } .pcHead b { font-size: 22px; } .pcHead span { margin-left: 14px; font-size: 14px; color: #c9d8f7; }
+    .htop .year:not(:empty) { margin-right: 56px; display: flex; align-items: center; gap: 14px; } .year small { white-space: nowrap; } .year b { margin: 0; font-size: 24px; } .year p { margin: 0 !important; white-space: nowrap; } .year div span { width: 110px; }
+    .goals { grid-template-columns: minmax(0, 1fr); margin-top: 18px; }
+    .gbox { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr); gap: 14px; padding: 0; border: 0; background: none; box-shadow: none; }
+    .gbox .gl { grid-template-columns: minmax(0, 1fr) auto; align-content: start; padding: 16px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); }
+    .gl .gk, .gl small, .gl .gb { grid-column: 1 / -1; } .gl .gk { margin-bottom: 2px; font-size: 14px; } .gl .gv { font-size: clamp(20px, 2.1vw, 32px); line-height: 1.35; white-space: nowrap; } .gl .gb { margin: 10px 0 8px; } .gl small { line-height: 1.6; font-size: 13px; }
+    .gbox .gh + .gl { background: #2a56a8; border-color: #2a56a8; } .gh + .gl .gk, .gh + .gl small, .gh + .gl .gv em { color: #d6e2fa !important; } .gh + .gl .gv, .gh + .gl .gp { color: #fff; } .gh + .gl .gv { font-size: clamp(24px, 3.2vw, 46px); line-height: 1.2; } .gh + .gl .gp { font-size: clamp(15px, 1.5vw, 20px); } .gh + .gl .gk::before { content: "チーム"; }
+    .gh + .gl .gb { height: 8px; background: rgba(255,255,255,.22); } .gh + .gl .gb i { background: #fff; }
     #pc h2, #pc h2 small, #pc h2 a { white-space: nowrap; } #pc h2 small { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-    #pc { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; margin-top: 22px; align-items: start; }
-    .pcb { padding: 18px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); }
+    #pc { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; margin-top: 14px; } #pcDept, #pcFlow { grid-column: span 3; } #pcDay, #pcAp, #pcCl { grid-column: span 2; }
+    #pcDept table { width: 100%; border-collapse: collapse; font-size: 14px; } #pcDept th { padding: 4px 0; font-size: 12px; font-weight: 400; color: var(--sub); text-align: right; } #pcDept td { padding: 7px 0 7px 8px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; font-family: Inter, "Hiragino Sans", sans-serif; font-variant-numeric: tabular-nums; } #pcDept th:first-child, #pcDept td:first-child { padding-left: 0; text-align: left; font-weight: 700; } #pcDept td b { font-weight: 700; } #pcDept td.sb { color: var(--sub); font-size: 13px; } #pcDept tr:last-child td { font-weight: 700; }
+    .fl5 { display: grid; gap: 13px; } .fl5 div { display: grid; grid-template-columns: 38px minmax(0, 1fr) 84px 104px; align-items: center; gap: 10px; font-size: 14px; } .fl5 u { display: block; height: 18px; border-radius: 5px; background: var(--btn); min-width: 3px; } .fl5 b { text-align: right; white-space: nowrap; font-family: Inter, "Hiragino Sans", sans-serif; font-variant-numeric: tabular-nums; } .fl5 small { font-size: 12px; white-space: nowrap; }
+    .now { padding: 0 0 8px; font-size: 13px; color: var(--sub); }
+    .pcb { min-width: 0; padding: 16px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); }
     .pcb h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 16px; } .pcb h2 small { font-size: 12px; font-weight: 400; } .pcb h2 a { margin-left: auto; font-size: 13px; color: var(--blue); text-decoration: none; }
     .pcb .none { padding: 14px 0; font-size: 14px; color: var(--sub); }
     .ap, .rkr { display: grid; align-items: center; gap: 0 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink); text-decoration: none; }
@@ -111,6 +119,8 @@
     .rkr { grid-template-columns: 26px minmax(0, 1fr) auto; } .rkr em { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 13px; color: var(--sub); }
     .rkr.m1 em { background: #e9c46a; color: #18202e; } .rkr.m2 em { background: #cfd5de; color: #18202e; } .rkr.m3 em { background: #dcae86; color: #18202e; }
   }
+  @media (min-width: 1024px) and (max-width: 1240px) { .pcHead span, .year div span, #pc h2 small { display: none; } .year b { font-size: 20px; } .gbox .gl, .pcb { padding-left: 15px; padding-right: 15px; } .fl5 div { grid-template-columns: 34px minmax(0, 1fr) 62px 98px; gap: 8px; } .rkr { font-size: 13px; gap: 0 8px; } }
+  @media (min-width: 1024px) and (max-height: 860px) { .hero { padding-top: 8px !important; padding-bottom: 8px !important; } .goals { margin-top: 12px; } .gbox, #pc { gap: 10px; } #pc { margin-top: 10px; } .gbox .gl, .pcb { padding-top: 12px; padding-bottom: 12px; } #pcDept td { padding-top: 4px; padding-bottom: 4px; } .fl5 { gap: 8px; } .ap, .rkr { padding: 6px 0; } }
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Oswald:wght@400;500&family=Shippori+Mincho+B1:wght@700&display=swap" rel="stylesheet">
 <script>
@@ -237,7 +247,7 @@
     body.lf-side { padding-left: 264px !important; padding-right: 32px !important; }
     body.lf-side .lf-bar { margin: 0 -32px 20px; padding-left: 32px; padding-right: 32px; }
     body.lf-side .lf-back { display: none; }
-    body.lf-side > .hero { margin-left: -32px !important; margin-right: -32px !important; padding-left: 40px !important; }
+    body.lf-side > .hero { margin-left: -32px !important; margin-right: calc(-1 * var(--pr, 32px)) !important; padding-left: 32px !important; }
     /* 全面に重なる画面（入力・一覧・選ぶ画面・読み込み中など）は左メニューの右から（2026-12-02：左が隠れていた） */
     body.lf-side .sheet, body.lf-side #sale, body.lf-side #list, body.lf-side #pick, body.lf-side #overlay, body.lf-side #goalBox, body.lf-side #phView { left: 232px !important; }
     #lfSide { display: flex; position: fixed; left: 0; top: 0; bottom: 0; width: 232px; z-index: 40; flex-direction: column; gap: 22px;
@@ -338,10 +348,10 @@
   <div class="hero">
     <div class="logo"><svg class="mark" viewBox="345 157 536 536" aria-hidden="true"><path fill="#fff" d="M355 425 613 167 846 399H742L716 374 613 477H510L665 322 613 271 458 425Z"/><path fill="#fff" opacity=".55" d="M407 425H458L484 451H381ZM742 399H846L820 425H767Z"/><path fill="#fff" opacity=".8" d="M381 451H484L613 579 767 425H871L613 683Z"/></svg>LIEN FORT</div>
     <div class="htop"><div><h1>住宅設備</h1>
-    <p>HOUSING EQUIPMENT</p></div><div class="year" id="year"></div></div>
+    <p class="en">HOUSING EQUIPMENT</p><div class="pcHead" id="pcHead"></div></div><div class="year" id="year"></div></div>
   </div>
   <div class="goals" id="goals"></div>
-  <div id="pc"><section class="pcb" id="pcDay"></section><section class="pcb" id="pcAp"></section><section class="pcb" id="pcCl"></section></div>
+  <div id="pc"><section class="pcb" id="pcDept"></section><section class="pcb" id="pcFlow"></section><section class="pcb" id="pcDay"></section><section class="pcb" id="pcAp"></section><section class="pcb" id="pcCl"></section></div>
   <!-- 営業ツール：地図・カウンター・商談予定を1つにまとめた（下のタブの画面 tabs.html。2026-12-19） -->
   <div class="tool">
     <a class="toolMain" href="tabs.html"><i><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/></svg></i>
@@ -415,40 +425,92 @@
       var h = '<div class="gbox"><div class="gh"><b>' + d.month + '月 チーム</b><span>TO GOAL</span></div>' +
         line('売上', T.sales, T.salesGoal, yen, '', 0, T.sales0) + line('件数', T.count, T.countGoal, num, '件', 0, T.count0) + line('アポ', T.apo, T.apoGoal, num, '件', T.apoSaiji) + '</div>';
       var c = me && d.closers.filter(function (x) { return x.name === me; })[0], a = me && d.apos.filter(function (x) { return x.name === me; })[0];
-      if (c || a) h += '<div class="gbox"><div class="gh"><b>' + esc(me) + '</b><span>MY GOAL</span></div>' +
+      if (c || a) h += '<div class="gbox mine"><div class="gh"><b>' + esc(me) + '</b><span>MY GOAL</span></div>' +
         (c ? line('売上', c.sales, c.salesGoal, yen, '', 0, c.sales0) + line('件数', c.count, c.countGoal, num, '件', 0, c.count0) : '') + (a ? line('アポ', a.a, a.goal, num, '件', a.sa) : '') + '</div>';
       else h += '<div class="ghint">' + (me ? esc(me) + ' さんの目標はまだありません' : 'KPI・ランキングの「自分の成績」で名前を選ぶと、自分の「あと」も出ます') + '</div>';
       box.innerHTML = h;
-      // パソコンだけ：ランキング（KPIと同じ並べ方。ここは上から5人）
+      // パソコンだけ：ランキング（KPIと同じ並べ方。ここは上から3人）
       rank('pcAp', 'アポ数', d.month + '月', d.apos.map(function (x) { return [x.name, Number(x.a) || 0]; }), function (v) { return num(v) + '件'; });
       rank('pcCl', 'クローザー 売上', '取り消し後', d.closers.map(function (x) { return [x.name, Number(x.sales) || 0]; }), yen);
     }
     function rank(id, title, sub, list, fmt) {
       var no = 0, last = null;
-      list = list.filter(function (x) { return x[0] && x[1] > 0; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 5);
+      list = list.filter(function (x) { return x[0] && x[1] > 0; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 3);
       document.getElementById(id).innerHTML = '<h2>' + title + '<small>' + sub + '</small><a href="kpi.html">すべて見る</a></h2>' + (list.map(function (x, i) {
         if (x[1] !== last) { no = i + 1; last = x[1]; }
         return '<div class="rkr m' + no + '"><em>' + no + '</em><div>' + esc(x[0]) + '</div><span>' + fmt(x[1]) + '</span></div>';
       }).join('') || '<div class="none">まだありません</div>');
+    }
+    // パソコンだけ：部署ごとと、叩きから契約までの流れ（2026-12-25）。数え方は KPI・ランキングの「部署ごと」「逆算」と同じ（kpiData）
+    var K = null, REG = null;
+    var sum = function (l, k) { return (l || []).reduce(function (t, x) { return t + (Number(x[k]) || 0); }, 0); };
+    var pct = function (a, b) { return b ? (Math.round(a / b * 1000) / 10) + '%' : '-'; };
+    function deptOf(R) { // kpi.html の deptOf と同じ
+      var flat = {}, sei = {};
+      Object.keys(R).forEach(function (n) {
+        if (!R[n]) return;
+        flat[n.replace(/\s/g, '')] = R[n];
+        var p = n.trim().split(/\s+/);
+        if (p.length > 1) (sei[p[0]] = sei[p[0]] || new Set()).add(R[n]);
+      });
+      return function (n) { return R[n] || flat[String(n).replace(/\s/g, '')] || (sei[n] && sei[n].size === 1 ? Array.from(sei[n])[0] : ''); };
+    }
+    function drawAll() {
+      if (!K || !K.apAll) return;
+      if (!REG) try { REG = JSON.parse(store('lfRegions') || 'null'); } catch (e) {}
+      if (!REG || !Object.keys(REG).length) { REG = {}; google.script.run.withSuccessHandler(function (r) { REG = r || {}; drawAll(); }).withFailureHandler(function () {}).lfRegions(); }
+      var dept = deptOf(REG), ag = {}, O = {}, T = { s: 0, c: 0, a: 0, s0: 0 };
+      K.apos.forEach(function (x) { if (x.group === '代理店') ag[x.name] = 1; });
+      var add = function (n, k, v) { v = Number(v) || 0; var d = dept(n) || (ag[n] ? '代理店' : '未設定'); O[d] = O[d] || { s: 0, c: 0, a: 0, s0: 0 }; O[d][k] += v; T[k] += v; };
+      K.apAll.forEach(function (x) { add(x.name, 's', x.sales); add(x.name, 'c', x.count); add(x.name, 's0', x.sales0); });
+      K.apos.forEach(function (x) { if (x.name) add(x.name, 'a', x.a); });
+      var tr = function (n, x) { x = x || { s: 0, c: 0, a: 0, s0: 0 }; return '<tr><td>' + n + '</td><td><b>' + yen(x.s) + '</b></td><td class="sb">' + yen(x.s0) + '</td><td>' + x.c + '件</td><td>' + x.a + '件</td></tr>'; };
+      document.getElementById('pcDept').innerHTML = '<h2>部署ごと<small>' + K.month + '月・アポを取った人の部署</small><a href="kpi.html">くわしく</a></h2><table><tr><th>部署</th><th>売上</th><th>取り消し前</th><th>件数</th><th>アポ</th></tr>' +
+        ['関西', '催事', '関東', '九州'].concat(['代理店', '未設定'].filter(function (d) { var o = O[d]; return o && (o.s || o.c || o.a || o.s0); })).map(function (d) { return tr(d, O[d]); }).join('') + tr('合計', T) + '</table>';
+      var k = sum(K.players, 'k'), t = sum(K.players, 't'), a = T.a, sj = sum(K.apos, 'sa'), m = sum(K.closers, 's'), c = T.c;
+      // 棒は件数の差が大きすぎるので平方根の長さ（目で順に減るのが分かればよい）
+      var row = function (n, v, u, note) { return '<div><span>' + n + '</span><u style="width:' + (k ? Math.min(100, Math.sqrt(v / k) * 100) : 0) + '%"></u><b>' + num(v) + u + '</b><small>' + note + '</small></div>'; };
+      document.getElementById('pcFlow').innerHTML = '<h2>叩きから契約まで<small>' + K.month + '月・全体</small><a href="kpi.html">くわしく</a></h2><div class="fl5">' +
+        row('叩き', k, '軒', '') + row('対面', t, '件', '対面率 ' + pct(t, k)) + row('アポ', a, '件', 'アポ率 ' + pct(a - sj, t)) + row('商談', m, '件', '商談化率 ' + pct(m, a)) + row('契約', c, '件', '成約率 ' + pct(c, m)) + '</div>' +
+        '<div class="now" style="padding:10px 0 0">契約は取り消し後' + (sj ? '、アポ率は催事の' + sj + '件を除く' : '') + '</div>';
+      var n = document.getElementById('pcNow'), P = K.today === new Date().toLocaleDateString('sv-SE') && K.todayPlayers || [];
+      if (n) n.textContent = '今日：叩き ' + num(sum(P, 'k')) + '軒・対面 ' + num(sum(P, 't')) + '件・アポ ' + num(sum(P, 'a')) + '件（' + P.length + '人）';
     }
     // パソコンだけ：今日の商談（全部の地域）。前確NGは下にまとめる
     function drawDay(r) {
       var st = function (a) { return a.result ? [a.result === '成約' ? 'won' : '', a.result] : /^NG/.test(a.precheckDone || '') ? ['ng', '前確NG'] : a.precheckDone ? ['done', '前確完了'] : ['pre', '前確前']; };
       var l = (r.appts || []).concat(r.shoho || []).map(function (a) { return { a: a, s: st(a), t: a.start || a.time }; })
         .sort(function (x, y) { return (x.s[0] === 'ng') - (y.s[0] === 'ng') || String(x.t).localeCompare(String(y.t)); });
-      document.getElementById('pcDay').innerHTML = '<h2>今日の商談<small>' + l.length + '件</small><a href="yotei.html">商談予定を開く</a></h2>' + (l.slice(0, 8).map(function (x) {
+      document.getElementById('pcDay').innerHTML = '<h2>今日の商談<small>' + l.length + '件</small><a href="yotei.html">商談予定を開く</a></h2><div class="now" id="pcNow"></div>' + (l.slice(0, 3).map(function (x) {
         var a = x.a, who = [a.kind === 'shoho' ? '催事 初訪' : a.area, a.ap && 'AP ' + a.ap, a.cl && 'CL ' + a.cl].filter(Boolean).join('・');
         return '<a class="ap ' + (x.s[0] === 'ng' ? 'ng' : '') + '" href="yotei.html"><time>' + esc(x.t) + '</time><div><b>' + esc(a.customer) + '</b><small>' + esc(who) + '</small></div><i class="' + x.s[0] + '">' + esc(x.s[1]) + '</i></a>';
-      }).join('') || '<div class="none">今日の予定はありません</div>') + (l.length > 8 ? '<div class="none">ほか ' + (l.length - 8) + '件</div>' : '');
+      }).join('') || '<div class="none">今日の予定はありません</div>') + (l.length > 3 ? '<div class="now" style="padding:6px 0 0">ほか ' + (l.length - 3) + '件</div>' : '');
+      drawAll();
     }
     try { draw(JSON.parse(store('homeCache') || 'null')); } catch (e) {}
-    if (!window.google || !google.script || !google.script.run) return;
-    google.script.run.withSuccessHandler(function (r) { store('homeCache', JSON.stringify(r)); draw(r); }).withFailureHandler(function () {}).homeData();
-    if (matchMedia('(min-width: 1024px)').matches) { // スマホでは読まない
-      var day = new Date().toLocaleDateString('sv-SE'), el = document.getElementById('pcDay');
-      el.innerHTML = '<h2>今日の商談</h2><div class="none">読み込み中…</div>';
-      google.script.run.withSuccessHandler(drawDay).withFailureHandler(function (e) { el.innerHTML = '<h2>今日の商談</h2><div class="none">読み込めませんでした（' + esc(e.message) + '）</div>'; }).yData(day, day);
+    var api = window.google && google.script && google.script.run;
+    if (api) google.script.run.withSuccessHandler(function (r) { store('homeCache', JSON.stringify(r)); draw(r); }).withFailureHandler(function () {}).homeData();
+    // パソコンの幅のときだけ読む（スマホでは読まない）。小さい窓で開いてから広げたときは、広がった時に1回だけ読む
+    var mq = matchMedia('(min-width: 1024px)'), started = false;
+    function startPc() {
+      if (!mq.matches || started) return;
+      started = true;
+      var $ = function (id) { return document.getElementById(id); };
+      var td = new Date(), day = td.toLocaleDateString('sv-SE'), last = new Date(td.getFullYear(), td.getMonth() + 1, 0).getDate() - td.getDate();
+      var T = { pcDept: '部署ごと', pcFlow: '叩きから契約まで', pcDay: '今日の商談' };
+      var put = function (id, t) { $(id).innerHTML = '<h2>' + T[id] + '</h2><div class="none">' + esc(t) + '</div>'; };
+      $('pcHead').innerHTML = '<b>' + (td.getMonth() + 1) + '月' + td.getDate() + '日（' + '日月火水木金土'[td.getDay()] + '）</b><span>今月は今日を入れてあと' + (last + 1) + '日</span>';
+      Object.keys(T).forEach(function (id) { put(id, '読み込み中…'); });
+      try { K = JSON.parse(store('kpiCache0') || 'null'); } catch (e) {}
+      if (K && String(K.today).slice(0, 7) !== day.slice(0, 7)) K = null; // 先月の残りは出さない
+      if (!api) return;
+      drawAll();
+      google.script.run.withSuccessHandler(function (r) { K = r; store('kpiCache0', JSON.stringify(r)); drawAll(); })
+        .withFailureHandler(function (e) { if (!K) ['pcDept', 'pcFlow'].forEach(function (id) { put(id, '読み込めませんでした（' + e.message + '）'); }); }).kpiData('', false);
+      google.script.run.withSuccessHandler(drawDay).withFailureHandler(function (e) { put('pcDay', '読み込めませんでした（' + e.message + '）'); }).yData(day, day);
     }
+    startPc();
+    if (mq.addEventListener) mq.addEventListener('change', startPc);
   })();
 </script>
 </body>
