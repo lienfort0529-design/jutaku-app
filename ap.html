@@ -273,10 +273,11 @@
   <label>年齢</label><input id="age" type="number" inputmode="numeric" placeholder="例：65">
   <label>連絡先</label><input id="tel" type="tel" inputmode="tel" placeholder="例：09012345678">
   <label>設置先エリア</label><input id="area" placeholder="例：川西市">
-  <label>初訪の日付・時間（決まっていれば）</label>
+  <label>提案商品</label><select id="product"><option value="">選択</option></select>
+  <label id="vlabel">初訪の日付・時間（決まっていれば）</label>
   <div class="vt"><input id="visit" type="date" aria-label="初訪の日付"><select id="vtime" aria-label="初訪の時間"><option value="">時間</option></select></div>
-  <div id="vnote" class="note">入れると、商談予定の「催事 初訪」にも自動で入ります</div>
-  <label>次回対応日（初訪がまだの人）</label><input id="next" type="date">
+  <div id="vnote" class="note"></div>
+  <label>次回対応日（日程がまだの人）</label><input id="next" type="date">
   <button class="ok" id="send">登録する</button>
   <div id="msg"></div>
   <div id="notes" hidden></div>
@@ -313,27 +314,33 @@
 
   // 初訪の時間：10:00〜18:00。電波があれば、その日に入れられない時間を消す
   const VT = [...Array(17)].map((_, i) => String(10 + Math.floor(i / 2)).padStart(2, '0') + (i % 2 ? ':30' : ':00'));
-  const VN = '入れると、商談予定の「催事 初訪」にも自動で入ります';
-  function vTimes(free) {
+  // 太陽光がある商品だけ初訪、蓄電池単体は初訪なしで商談（2026-12-25）
+  const WT = ['10:00', '14:00', '18:00']; // 商談のいつもの時間（電波がないとき用）
+  const shodan = () => !!$('product').value && !/太陽光/.test($('product').value);
+  const md = (d, t) => d.slice(5).replace('-', '/') + ' ' + t;
+  function vTimes(free, list) {
     const cur = $('vtime').value;
-    $('vtime').innerHTML = '<option value="">時間</option>' + VT.map(t => '<option value="' + t + '"' + (free && !free.includes(t) ? ' disabled' : '') + '>' + t + (free && !free.includes(t) ? '（×）' : '') + '</option>').join('');
+    $('vtime').innerHTML = '<option value="">時間</option>' + (list || (shodan() ? WT : VT)).map(t => '<option value="' + t + '"' + (free && !free.includes(t) ? ' disabled' : '') + '>' + t + (free && !free.includes(t) ? '（×）' : '') + '</option>').join('');
     $('vtime').value = !free || free.includes(cur) ? cur : '';
   }
   function vLoad() {
-    const d = $('visit').value;
-    vTimes(); $('vnote').textContent = VN;
-    if (!d) return;
+    const d = $('visit').value, p = $('product').value, s = shodan();
+    $('vlabel').textContent = p ? (s ? '商談' : '初訪') + 'の日付・時間（決まっていれば）' : '初訪・商談の日付・時間（提案商品を選んでから）';
+    $('visit').disabled = $('vtime').disabled = !p;
+    vTimes(); $('vnote').textContent = !p ? '太陽光がある商品は初訪、蓄電池単体は商談の日程になります' : s ? '蓄電池単体は初訪なし。入れると、商談予定に自動で入ります' : '入れると、商談予定の「催事 初訪」に自動で入ります';
+    if (!d || !p) return;
     google.script.run.withSuccessHandler(r => {
-      if ($('visit').value !== d) return;
+      if ($('visit').value !== d || $('product').value !== p) return;
+      if (s) { if (!r.shodan) return; vTimes(null, r.times); $('vnote').textContent = r.over.length ? r.over.join('・') + ' は枠がいっぱいです（選ぶと溢れ枠で入ります）' : 'この日はどの時間も空きがあります'; return; }
       vTimes(r.times);
       $('vnote').textContent = r.n >= r.max ? 'この日の初訪は ' + r.max + ' 件で埋まっています。別の日を選んでください' : 'この日の初訪 ' + r.n + '/' + r.max + '件' + (r.times.length < VT.length ? '（×は商談が満枠で入れられない時間）' : '');
-    }).withFailureHandler(() => {}).yShohoFree(d);
+    }).withFailureHandler(() => {}).yShohoFree(d, p);
   }
   // 登録はできたが初訪に入れられなかった人。「確認した」を押すまで残す
   function showNotes() {
     const el = $('notes');
     el.hidden = !notes.length;
-    el.textContent = notes.map(n => '⚠️ ' + n.customer + '：登録はできましたが、初訪（' + n.date.slice(5).replace('-', '/') + ' ' + n.time + '）は入っていません。\n' + n.error).join('\n\n') + '\n別の時間は「催事」→「お客様」→「初訪を入れる」から選んでください';
+    el.textContent = notes.map(n => '⚠️ ' + n.customer + '：登録はできましたが、' + (n.shodan ? '商談' : '初訪') + '（' + md(n.date, n.time) + '）は入っていません。\n' + n.error).join('\n\n') + '\n別の時間は「催事」→「お客様」で、その人のボタンから選んでください';
     const b = document.createElement('button');
     b.textContent = '確認した';
     b.onclick = () => { notes = []; try { localStorage.removeItem('apNotes'); } catch (e) {} showNotes(); };
@@ -351,14 +358,14 @@
     const it = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 8), ts: Date.now(),
       venue: val('venue'), ap: val('ap'), cc: val('cc'), qp: val('qp'), customer: $('customer').value.trim(),
       age: $('age').value, tel: $('tel').value.replace(/[^\d-]/g, ''), area: $('area').value.trim(), next: $('next').value, side: side,
-      visit: $('visit').value, vtime: $('vtime').value };
+      product: $('product').value, visit: $('visit').value, vtime: $('vtime').value };
     if (!it.venue || !it.ap || !it.customer || !side) { alert('催事会場・AP・お客様の名前・両面／片面を入れてください'); return; }
-    if (!it.visit !== !it.vtime) { alert('初訪は日付と時間の両方を選んでください（決まっていなければ両方空のまま）'); return; }
-    if (!confirm(it.customer + '（' + side + '）' + (it.visit ? '\n初訪 ' + it.visit.slice(5).replace('-', '/') + ' ' + it.vtime : '\n初訪はまだ') + '\nこの内容で登録しますか？')) return;
+    if (!it.visit !== !it.vtime) { alert('日程は日付と時間の両方を選んでください（決まっていなければ両方空のまま）'); return; }
+    if (!confirm(it.customer + '（' + side + '）' + (it.product ? '\n' + it.product : '') + (it.visit ? '\n' + (shodan() ? '商談 ' : '初訪 ') + md(it.visit, it.vtime) : '\n日程はまだ') + '\nこの内容で登録しますか？')) return;
     queue.push(it); saveQueue();
     SELECTS.forEach(id => { if (it[id] && $(id).value === OTHER) { remember(id, it[id]); $(id).value = it[id]; $(id + '-o').style.display = 'none'; } });
     try { KEEP.forEach(id => localStorage.setItem('ap-' + id, $(id).value)); } catch (e) {}
-    ['customer', 'age', 'tel', 'area', 'next', 'visit'].forEach(id => $(id).value = '');
+    ['customer', 'age', 'tel', 'area', 'next', 'visit', 'product'].forEach(id => $(id).value = '');
     vLoad();
     setSide('');
     registered++;
@@ -379,7 +386,7 @@
         queue = queue.filter(q => !r.done.includes(q.id));
         lastError = r.errors.join('\n');
         const vs = r.visits || [], bad = vs.filter(v => v.error), ok = vs.filter(v => !v.error);
-        if (ok.length) $('msg').textContent = '登録して、初訪にも入れました：' + ok.map(v => v.customer + '（' + v.date.slice(5).replace('-', '/') + ' ' + v.time + '）').join('、');
+        if (ok.length) $('msg').textContent = '登録して、予定にも入れました：' + ok.map(v => v.customer + '（' + (v.shodan ? '商談 ' : '初訪 ') + md(v.date, v.time) + '）').join('、');
         if (bad.length) { notes = notes.concat(bad); try { localStorage.setItem('apNotes', JSON.stringify(notes)); } catch (e) {} showNotes(); }
         saveQueue(); render();
         if ((queue.length || cqueue.length) && r.done.length) flush();
@@ -407,6 +414,8 @@
 
   google.script.run.withSuccessHandler(cfg => {
     fill('venue', cfg.venues);
+    // 端末が今日の設定を覚えていて products がないことがあるので、一覧をここにも持つ
+    (cfg.products || ['太陽光+蓄電池セット', '蓄電池単体', '太陽光単体', '太陽光+蓄電池+エコキュートセット', '太陽光+エコキュート']).forEach(p => $('product').add(new Option(p, p)));
     ['ap', 'cc', 'qp'].forEach(id => fill(id, cfg.names));
     try { KEEP.forEach(id => { const v = localStorage.getItem('ap-' + id); if (v) { remember(id, v); $(id).value = v; } }); } catch (e) {}
     flush();
@@ -414,8 +423,8 @@
 
   SELECTS.forEach(id => $(id).onchange = () => { $(id + '-o').style.display = $(id).value === OTHER ? 'block' : 'none'; });
   $('send').onclick = send;
-  $('visit').onchange = vLoad;
-  vTimes(); showNotes();
+  $('visit').onchange = $('product').onchange = vLoad;
+  vLoad(); showNotes();
   document.querySelectorAll('.sides button').forEach(b => b.onclick = () => setSide(b.dataset.side));
   window.addEventListener('online', flush);
   setInterval(flush, 20000);

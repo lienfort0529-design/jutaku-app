@@ -291,10 +291,10 @@
     <div class="acts"><button class="cancel" id="eCancel">やめる</button><button class="ok" id="eSave">保存</button></div>
   </div></div>
   <div class="sheet" id="visit"><div class="in">
-    <h3 id="vTitle"></h3><div class="note">商談予定の「催事 初訪」に入ります。住所などは、あとから商談予定の「編集」で足せます</div>
-    <label>初訪の日付</label><input type="date" id="vDate"><label>時間</label><select id="vTime"></select>
+    <h3 id="vTitle"></h3><div class="note">太陽光がある商品は「催事 初訪」、蓄電池単体は初訪なしで商談に入ります。住所などは、あとから商談予定の「編集」で足せます</div>
+    <label>提案商品</label><select id="vProd"></select><label id="vLabel">日付</label><input type="date" id="vDate"><label>時間</label><select id="vTime"></select>
     <div class="note" id="vNote"></div>
-    <div class="acts"><button class="cancel" id="vCancel">やめる</button><button class="ok" id="vSave">初訪を入れる</button></div>
+    <div class="acts"><button class="cancel" id="vCancel">やめる</button><button class="ok" id="vSave">入れる</button></div>
   </div></div>
   <datalist id="dlNames"></datalist><datalist id="dlVenues"></datalist><datalist id="dlProducts"></datalist>
   <div id="overlay"><div class="spinner"></div>読み込み中…</div>
@@ -362,7 +362,7 @@
   }
 
   // ===== お客様 =====
-  const CI = { no: 0, date: 1, venue: 2, customer: 3, age: 4, tel: 5, area: 6, cc: 7, qp: 8, ap: 9, cl: 10, status: 11, next: 12, survey: 13, price: 18 };
+  const CI = { no: 0, date: 1, venue: 2, customer: 3, age: 4, tel: 5, area: 6, cc: 7, qp: 8, ap: 9, cl: 10, status: 11, next: 12, survey: 13, product: 17, price: 18 };
   function renderCust() {
     fillSelect($('cStatus'), D.statuses, 'すべてのステータス');
     fillSelect($('cWho'), D.names, 'すべての担当');
@@ -383,7 +383,7 @@
       if (l) el.insertAdjacentHTML('beforeend', '<div class="meta"><b>' + (l.kind ? '初訪 ' : '商談 ') + esc(dayText(l.date) + ' ' + l.time) + '</b>' + (l.result ? '（' + esc(l.result) + '）' : '') + '</div>');
       if (D.links && (l ? l.kind && l.result === '見送り' : ['', 'アポ獲得', '図面回収完了'].includes(v[CI.status] || ''))) { // 商談まで進んだ人には出さない
         const b = document.createElement('button');
-        b.className = 'vbtn'; b.textContent = l ? '初訪を入れ直す' : '初訪を入れる';
+        b.className = 'vbtn'; b.textContent = (!v[CI.product] ? '日程' : /太陽光/.test(v[CI.product]) ? '初訪' : '商談') + (l ? 'を入れ直す' : 'を入れる');
         b.onclick = e => { e.stopPropagation(); openVisit(c); };
         el.appendChild(b);
       }
@@ -410,36 +410,44 @@
   }
 
   // ===== 初訪を入れる =====
-  function vTimes(free) {
+  const vSho = () => !!$('vProd').value && !/太陽光/.test($('vProd').value); // 蓄電池単体＝商談
+  function vTimes(free, list) {
     const cur = $('vTime').value;
-    $('vTime').innerHTML = '<option value="">選択</option>' + D.shohoTimes.map(t => { const x = free && !free.includes(t); return '<option value="' + t + '"' + (x ? ' disabled' : '') + '>' + t + (x ? '（×）' : '') + '</option>'; }).join('');
+    $('vTime').innerHTML = '<option value="">選択</option>' + (list || (vSho() ? ['10:00', '14:00', '18:00'] : D.shohoTimes)).map(t => { const x = free && !free.includes(t); return '<option value="' + t + '"' + (x ? ' disabled' : '') + '>' + t + (x ? '（×）' : '') + '</option>'; }).join('');
     $('vTime').value = !free || free.includes(cur) ? cur : '';
   }
   function vLoad() {
-    const d = $('vDate').value;
+    const d = $('vDate').value, p = $('vProd').value, s = vSho();
+    $('vLabel').textContent = !p ? '日付' : s ? '商談の日付' : '初訪の日付';
+    $('vSave').textContent = !p ? '入れる' : s ? '商談を入れる' : '初訪を入れる';
     vTimes(); $('vNote').textContent = '';
-    if (!d) return;
+    if (!d || !p) return;
     $('vNote').textContent = '空きを確認中…';
     google.script.run.withSuccessHandler(r => {
-      if ($('vDate').value !== d) return;
+      if ($('vDate').value !== d || $('vProd').value !== p) return;
+      if (s) { if (!r.shodan) return; vTimes(null, r.times); $('vNote').textContent = r.over.length ? r.over.join('・') + ' は枠がいっぱいです（選ぶと溢れ枠で入ります）' : 'この日はどの時間も空きがあります'; return; }
       vTimes(r.times);
       $('vNote').textContent = r.n >= r.max ? 'この日の初訪は ' + r.max + ' 件で埋まっています' : 'この日の初訪 ' + r.n + '/' + r.max + '件' + (r.times.length < D.shohoTimes.length ? '（×は商談が満枠で入れられない時間）' : '');
-    }).withFailureHandler(() => { $('vNote').textContent = ''; }).yShohoFree(d);
+    }).withFailureHandler(() => { $('vNote').textContent = ''; }).yShohoFree(d, p);
   }
   function openVisit(c) {
     editing = { kind: 'visit', c: c };
-    $('vTitle').textContent = c.v[CI.customer] + ' の初訪';
+    $('vTitle').textContent = c.v[CI.customer] + ' の日程';
+    const pr = c.v[CI.product] || '';
+    $('vProd').innerHTML = '<option value="">選択</option>' + (pr && !D.products.includes(pr) ? [pr] : []).concat(D.products).map(x => '<option>' + esc(x) + '</option>').join('');
+    $('vProd').value = pr; $('vProd').disabled = !!pr; // 入っている商品はお客様の編集で直す
     const n = c.v[CI.next];
     $('vDate').value = /^\d{4}-/.test(n || '') && n >= D.today ? n : '';
     $('vTime').value = ''; vLoad();
     $('visit').classList.add('open');
   }
   function saveVisit() {
-    const c = editing.c, d = $('vDate').value, t = $('vTime').value;
+    const c = editing.c, d = $('vDate').value, t = $('vTime').value, p = $('vProd').value, w = vSho() ? '商談' : '初訪';
+    if (!p) { alert('提案商品を選んでください'); return; }
     if (!d || !t) { alert('日付と時間を選んでください'); return; }
     setBusy(true, '保存中…');
-    google.script.run.withSuccessHandler(r => { $('visit').classList.remove('open'); got(r); $('msg').textContent = '初訪を入れました：' + c.v[CI.customer] + ' ' + dayText(d) + ' ' + t; })
-      .withFailureHandler(e => { setBusy(false); alert(e.message); }).saijiShoho(c.no, c.v[CI.customer], d, t);
+    google.script.run.withSuccessHandler(r => { $('visit').classList.remove('open'); got(r); $('msg').textContent = w + 'を入れました：' + c.v[CI.customer] + ' ' + dayText(d) + ' ' + t; })
+      .withFailureHandler(e => { setBusy(false); alert(e.message); }).saijiShoho(c.no, c.v[CI.customer], d, t, p);
   }
 
   // ===== 保存 =====
@@ -470,7 +478,7 @@
   $('eSave').onclick = save;
   $('vCancel').onclick = () => $('visit').classList.remove('open');
   $('vSave').onclick = saveVisit;
-  $('vDate').onchange = vLoad;
+  $('vDate').onchange = $('vProd').onchange = vLoad;
   view = store('saijiView') === 'cust' ? 'cust' : 'nippo';
   load();
 </script>

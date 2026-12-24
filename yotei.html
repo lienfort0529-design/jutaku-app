@@ -755,15 +755,15 @@
       '<div class="btns"><a class="map" target="_blank">地図</a><button class="rb">結果</button><button class="eb">編集</button></div>';
     d.querySelector('b').textContent = (withDate ? label(a.date) + ' ' : '') + timeText(a) + '　' + a.customer;
     if (a.town) d.querySelector('b').insertAdjacentHTML('beforeend', '<span class="twn">' + esc(a.town) + '</span>'); // 2026-12-03
-    const rk = rankOf(a), later = a.kind === 'shoho' && !a.result && lacks(a).length; // 入力の途中は「無効」と出さない（2026-12-25）
+    const rk = rankOf(a), later = (a.kind === 'shoho' || a.saijiNo) && !a.result && lacks(a).length; // 入力の途中は「無効」と出さない（2026-12-25）
     if (!later) d.classList.add('rk-' + rk);
-    if (!later) d.querySelector('b').insertAdjacentHTML('beforeend', '<span class="rkb ' + rk + '">' + (rk === 'ok' ? 'アポ有効' : '無効') + '</span>');
+    if (later) d.querySelector('b').insertAdjacentHTML('beforeend', '<span class="arb" style="background:#b9770e">あとで入力 ' + later + '</span>');
+    else d.querySelector('b').insertAdjacentHTML('beforeend', '<span class="rkb ' + rk + '">' + (rk === 'ok' ? 'アポ有効' : '無効') + '</span>');
     if (a.kind !== 'shoho') d.querySelector('b').insertAdjacentHTML('beforeend', (a.area ? '<span class="arb ' + grp(a) + '">' + esc(a.area) + '</span>' : '<span class="arb" style="background:#8a93a3">枠未設定</span>') + (isOver(a) ? '<span class="arb ov">溢れ</span>' : ''));
     const st = d.querySelector('.st');
     st.textContent = a.kind === 'shoho' ? (a.result || '催事 初訪') : a.result || '結果まだ';
     if (a.kind === 'shoho') {
       st.classList.add('shoho'); d.querySelector('.rb').remove();
-      if (later) d.querySelector('b').insertAdjacentHTML('beforeend', '<span class="arb" style="background:#b9770e">あとで入力 ' + later + '</span>');
       if (!cfg.agent && (!a.result || a.result === '見送り')) { // 初訪のあと（2026-12-25）
         const w = document.createElement('div');
         w.className = 'btns sha';
@@ -1010,6 +1010,7 @@
       address: $('fAddress').value.trim(), map: $('fMap').value.trim(), product: checked('fProduct'), ap: getAp('fAp', 'fApOther'),
       cl: $('fCl').value, memo: $('fMemo').value.trim(), detail: getDetail(), kind: formKind, start: formKind === 'shoho' ? '' : $('fStart').value, area: formKind === 'shoho' ? '' : $('fArea').value, fromShoho: moveFrom };
     if (!a.date || !a.time || !a.customer) { alert('日付・時間・お客様名を入れてください'); return; }
+    if (!editing && formKind === 'shoho' && !/太陽光/.test(a.product)) { alert('初訪は太陽光がある場合だけです。商材で「太陽光」を選んでください\n（蓄電池だけのときは「商談」の予定に入れます）'); return; }
     if (!editing) { // 必須は新しく入れるときだけ
       const missing = isKy() ? cfg.fields.filter(f => KY_KEYS.includes(f.key) && !a.detail[f.key]).map(f => f.label) : (a.area || formKind === 'shoho' ? [] : ['枠']).concat(a.address ? [] : ['住所'], a.map ? [] : ['マップURL'],
         cfg.fields.filter(f => f.req && shown(f, a.detail) && !a.detail[f.key]).map(f => f.label.replace('↪︎ ', '')));
