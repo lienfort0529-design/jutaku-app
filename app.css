@@ -9,3 +9,58 @@
 #lfLogin p { margin: 0 0 12px; font-size: 14px; color: #c9d4ea; }
 #lfLogin input { width: 100%; padding: 14px; font-size: 18px; border-radius: 10px; border: 0 !important; text-align: center; color: #18202e; }
 #lfLogin button { width: 100%; margin-top: 12px; padding: 14px; font-size: 17px; font-weight: 600; border: 0; border-radius: 10px; background: #2a56a8; color: #fff; }
+
+/* ===== パソコン（横幅1024px以上）の見た目（2026-12-24）。スマホにはかからない。左メニューの中身は api.js の最後 ===== */
+@media (min-width: 1024px) {
+  /* --pr：右の余白。広い画面で中身が伸びすぎないように、中身の幅を決めて残りを右の余白にする。入力が中心の画面（pcN）は760pxまで */
+  body.lf-side { --pr: max(32px, calc(100vw - 264px - 1400px)); padding-right: var(--pr) !important; }
+  body.lf-side.pcN { --pr: max(32px, calc(100vw - 264px - 760px)); }
+  body.lf-side .lf-bar { margin-right: calc(-1 * var(--pr)); padding-right: 32px; }
+  body.lf-side .wrap { max-width: none; }
+  body.lf-side .pane { left: 232px !important; }
+  body.lf-side .sheet:not(:has(> .in)) { padding: 28px max(32px, calc(100vw - 232px - 32px - 760px)) 40px 32px; } /* 予定の入力など、全面の入力画面 */
+
+  /* 切り替えのボタンは、画面いっぱいに伸ばさず文字の幅に */
+  body.lf-side .tabs, body.lf-side .seg { justify-content: flex-start; flex-wrap: wrap; }
+  body.lf-side .tabs button, body.lf-side .seg button, body.lf-side .kinds button { flex: 0 0 auto !important; min-height: 40px; padding: 8px 20px !important; font-size: 14px !important; }
+  body.lf-side .tabs .reg { flex: 0 0 auto; min-height: 40px; padding: 8px 22px; border-radius: 999px; }
+  body.lf-side .tabs .tablink { align-self: center; }
+  body.lf-side button, body.lf-side select, body.lf-side a.app { cursor: pointer; }
+  body.lf-side .tabs button:not(.on):hover, body.lf-side .seg button:not(.on):hover, body.lf-side .nav button:hover { border-color: var(--blue) !important; color: var(--blue) !important; }
+
+  /* KPI：チーム売上・契約件数の右の空きに、次の小さいカードを詰める */
+  body.pg-kpi #view .grid { grid-auto-flow: dense; }
+  body.pg-kpi #view .row, body.pg-settings #view .row, body.pg-kpi .tpick { max-width: 560px; }
+  /* 売上：月・絞り込み・検索を1列に */
+  body.pg-sales .fl { display: flex; gap: 10px; }
+  body.pg-sales .fl select { flex: 0 0 180px; width: 180px; } body.pg-sales .fl input { flex: 1 1 auto; max-width: 520px; }
+  body.pg-sales .kv { grid-template-columns: 1fr 1.5fr .8fr; } body.pg-sales .kv b { font-size: 14px; }
+  body.pg-settings #view .card { max-width: 860px; }
+  body.pg-saiji .row { max-width: 860px; }
+
+  /* 商談予定：月のカレンダーを大きく、予定一覧は2列 */
+  body.pg-yotei > .tabs { display: inline-flex; vertical-align: top; margin: 0 28px 14px 0; }
+  body.pg-yotei #monthView:not(.hide) { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 20px; } body.pg-yotei #monthView > :not(.nav):not(#monthSum) { grid-column: 1 / -1; }
+  body.pg-yotei .nav { justify-content: flex-start; } body.pg-yotei .nav .mid { flex: 0 0 240px; font-size: 18px; }
+  body.pg-yotei #monthSum { text-align: left; font-size: 14px; margin: 0 0 10px; } body.pg-yotei #monthSum span { margin: 0 8px 0 0; padding: 3px 12px; }
+  body.pg-yotei table.mon { border-spacing: 4px; }
+  body.pg-yotei .mon th { font-size: 13px; padding: 6px 0; }
+  body.pg-yotei .mon td { height: max(96px, calc((100vh - 385px) / 5)); padding: 6px; border-radius: 10px; font-size: 13px; cursor: pointer; }
+  body.pg-yotei .mon td:hover { border-color: var(--blue) !important; }
+  body.pg-yotei .mon .n { font-size: 14px; margin-bottom: 3px; }
+  body.pg-yotei .mon .e { line-height: 1.55; letter-spacing: 0; padding: 0 4px; margin-bottom: 2px; text-overflow: ellipsis; }
+  body.pg-yotei .mon .e b { margin: 0 4px 0 2px; color: var(--sub); }
+  body.pg-yotei .mon .e.bOk, body.pg-yotei .mon .e.bWon { padding-left: 7px; }
+  body.pg-yotei .legend { font-size: 13px; }
+  body.pg-yotei #listBox { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; align-items: start; }
+  body.pg-yotei #listBox > :not(.card) { grid-column: 1 / -1; } body.pg-yotei #listBox > .card { margin: 0; }
+
+  /* 左メニュー */
+  #lfSide { gap: 18px; padding: 24px 12px; }
+  #lfSide h6 { margin: 14px 12px 4px; font-size: 11px; font-weight: 600; letter-spacing: .08em; color: #8093b5; }
+  #lfSide nav a { gap: 12px; padding: 9px 12px; }
+  #lfSide nav a svg { flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+}
+@media (min-width: 1024px) and (max-height: 820px) { /* 低い画面でも「設定」まで見えるように */
+  #lfSide { gap: 10px; padding: 16px 12px; } #lfSide h6 { margin: 8px 12px 2px; } #lfSide nav a { padding: 6px 12px; }
+}
