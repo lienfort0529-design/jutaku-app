@@ -165,7 +165,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbwuSrk2ny2oWX1hnTH2645A
       if (!nav) return;
       nav.innerHTML = MENU.map(function (g) {
         return (g[0] ? '<h6>' + g[0] + '</h6>' : '') + g.slice(1).map(function (p) {
-          return '<a target="_top"' + (p[0] === on ? ' class="on" aria-current="page"' : '') + ' href="' + p[0] + '.html"><svg viewBox="0 0 24 24" aria-hidden="true">' + I[p[0]] + '</svg>' + p[1] + '</a>';
+          return '<a target="_top"' + (p[0] === on ? ' class="on" aria-current="page"' : '') + ' href="' + p[0] + '.html"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">' + I[p[0]] + '</svg>' + p[1] + '</a>';
         }).join('');
       }).join('');
     }, 0);
