@@ -31,6 +31,7 @@
   .year small { display: block; font-size: 11px; color: #9fb4dd !important; }
   .year b { display: block; margin: 2px 0 6px; font-family: Inter, "Hiragino Sans", sans-serif; font-weight: 800; font-size: 22px; letter-spacing: -.01em; white-space: nowrap; color: #fff; font-variant-numeric: tabular-nums; }
   .year b em { font-style: normal; font-size: 12px; margin-right: 5px; color: #c9d8f7; } .year b i { font-style: normal; font-size: 13px; margin-left: 2px; }
+  .year p { margin: 6px 0 0 !important; font-family: Inter, "Hiragino Sans", sans-serif !important; font-size: 12px !important; font-weight: 700; letter-spacing: 0 !important; color: #fff !important; }
   .year div { display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-family: Inter, sans-serif; font-size: 12px; font-weight: 700; color: #c9d8f7; }
   .year div span { width: 84px; height: 5px; border-radius: 99px; background: rgba(255,255,255,.18); overflow: hidden; }
   .year div span u { display: block; height: 100%; border-radius: 99px; background: #6f95e8; }
@@ -376,8 +377,9 @@
       var el = document.getElementById('year');
       if (!y || !y.goal) { el.innerHTML = ''; return; }
       var left = y.goal - y.sales, p = y.sales / y.goal;
-      var big = left >= 1e8 ? (Math.ceil(left / 1e6) / 100).toFixed(2) + '<i>億円</i>' : num(Math.ceil(left / 1e4)) + '<i>万円</i>';
-      el.innerHTML = '<small>' + y.y + '年 年間目標まで</small><b>' + (left <= 0 ? '達成！' : '<em>あと</em>' + big) + '</b><div><span><u style="width:' + Math.min(100, Math.max(0, p * 100)) + '%"></u></span>' + (Math.floor(p * 1000) / 10) + '%</div>';
+      var oku = function (v, a, b) { return v >= 1e8 ? (Math.ceil(v / 1e6) / 100).toFixed(2) + a + '億円' + b : num(Math.ceil(v / 1e4)) + a + '万円' + b; }, big = oku(left, '<i>', '</i>');
+      el.innerHTML = '<small>' + y.y + '年 年間目標まで</small><b>' + (left <= 0 ? '達成！' : '<em>あと</em>' + big) + '</b><div><span><u style="width:' + Math.min(100, Math.max(0, p * 100)) + '%"></u></span>' + (Math.floor(p * 1000) / 10) + '%</div>' +
+        (left > 0 && y.need ? '<p>' + (y.months > 1 ? '毎月 ' : '今月 ') + oku(y.need, '', '') + ' 必要</p>' : ''); // 今月から12月までで割った額（月の間は動かない）
     }
     function draw(d) {
       if (!d || !d.team) return;

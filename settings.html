@@ -1008,7 +1008,7 @@
     if (!YR) { $('view').innerHTML = '<div class="note">読み込み中…</div>'; return; }
     const c = card(YR.y + '年の年間目標', '1月〜12月の売上'), now = YR.goal || '';
     c.insertAdjacentHTML('beforeend', '<div class="big">' + (YR.goal ? okuman(YR.goal) : 'まだ入っていません') + '</div><div class="sub">今の売上 ' + yen(YR.sales) + '（' + (YR.from < YR.to ? YR.from + '〜' : '') + YR.to + '月・取り消し後）' +
-      (YR.goal ? '<br>' + (YR.goal > YR.sales ? 'あと ' + yen(YR.goal - YR.sales) : '達成！') + '（' + pct(Math.floor(YR.sales / YR.goal * 1000) / 1000) + '）' : '') + '</div>' +
+      (YR.goal ? '<br>' + (YR.goal > YR.sales ? 'あと ' + yen(YR.goal - YR.sales) : '達成！') + '（' + pct(Math.floor(YR.sales / YR.goal * 1000) / 1000) + '）' + (YR.need ? '<br>1か月に必要な売上 ' + yen(YR.need) + '（' + (YR.months > 1 ? '今月から12月までの' + YR.months + 'か月で割った額' : '残りは今月だけ') + '）' : '') : '') + '</div>' +
       '<div class="yf"><label>目標（円）<input id="yGoal" inputmode="numeric" data-old="' + now + '" value="' + now + '" placeholder="例：1200000000"></label><div class="sub" id="yRead"></div>' +
       (store('jAdmin') ? '' : '<label>管理者の合言葉<input id="yPass" type="password"></label>') + '<button id="yGo">保存</button></div>');
     $('view').appendChild(c);

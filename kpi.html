@@ -619,6 +619,20 @@
     draw();
     return c;
   }
+  // 年間目標から（2026-12-24 本人の指示）：1か月に必要な売上 → 先月の平均単価で契約 → 先月の成約率で商談
+  function yearCard(B, close) {
+    const Y = D.year, c = card('年間目標から', Y ? Y.y + '年・1〜12月' : '');
+    if (!Y || !Y.goal) { c.insertAdjacentHTML('beforeend', '<div class="note">' + (Y ? '「設定」→「年間目標」に金額を入れると、1か月に必要な売上・契約・商談が出ます' : '年間の数字を読めませんでした') + '</div>'); return c; }
+    if (!Y.need) { c.insertAdjacentHTML('beforeend', '<div class="note">先月までの売上で、年間目標を達成しています</div>'); return c; }
+    const k = B.avg ? Y.need / B.avg : null, s = k != null && close ? k / close : null, n = v => v == null ? '-' : Math.ceil(v).toLocaleString() + '件';
+    c.insertAdjacentHTML('beforeend', '<div class="big">' + yen(Y.need) + '</div><div class="sub">1か月に必要な売上（' + (Y.months > 1 ? '今月から12月までの' + Y.months + 'か月で割った額' : '残りは今月だけ') + '）</div>' +
+      '<table class="gy" style="margin-top:10px"><tr><th></th><th>1か月に必要</th><th>今月の実績</th></tr>' +
+      '<tr><td>契約</td><td><b>' + n(k) + '</b></td><td>' + n(D.apAll ? sum(D.apAll, 'count') : D.team.count) + '</td></tr>' +
+      '<tr><td>商談</td><td><b>' + n(s) + '</b></td><td>' + n(sum(D.closers, 's')) + '</td></tr>' +
+      '<tr><td>売上</td><td><b>' + man(Y.need) + '</b></td><td>' + man(Y.cur) + '</td></tr></table>' +
+      '<div class="note" style="margin:6px 0 0;text-align:left">年間目標 ' + man(Y.goal) + ' − 先月までの売上 ' + man(Y.sales - Y.cur) + ' を割った額。契約は' + B.month + '月の平均単価 ' + man(B.avg) + '、商談は' + B.month + '月の成約率 ' + pct(close) + ' で計算（取り消し後）</div>');
+    return c;
+  }
   function renderGyaku() {
     if (prev) { $('view').insertAdjacentHTML('beforeend', '<div class="note">逆算は今月だけです</div>'); return; }
     if (!D.base) { $('view').insertAdjacentHTML('beforeend', '<div class="note">最新の数字を読み込み中…</div>'); return; }
@@ -630,6 +644,7 @@
     g.className = 'grid';
     const st = (label, unit, actual, rateLabel, r, isTeam) => ({ label: label, unit: unit, actual: actual, rateLabel: rateLabel, rate: r, team: isTeam });
     const L = { close: '成約率（商談→契約）', meet: '商談化率（アポ→商談）', apo: 'アポ率（対面→アポ）', face: '対面率（叩き→対面）' };
+    g.appendChild(yearCard(B, team.close));
     const t0 = st('契約', '件', D.apAll ? sum(D.apAll, 'count') : D.team.count); t0.goal = D.team.countGoal;
     g.appendChild(gyakuCard('team', 'チーム全体', [t0,
       st('商談', '件', sum(D.closers, 's'), L.close, team.close), st('アポ', '件', sum(D.players, 'a'), L.meet, team.meet),
