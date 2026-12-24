@@ -85,42 +85,46 @@
   .rows a.app i { width: 36px; height: 36px; border-radius: 10px; } .rows a.app svg { width: 19px; height: 19px; }
   @media (min-width: 760px) { .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; } .tiles a.app { min-height: 150px; padding: 20px; } }
   .note { margin-top: 22px; font-size: 12px; line-height: 1.7; }
-  /* パソコンのホーム（2026-12-24 本人の選んだ形）：数字を横に3つ、その下に今日の商談とランキング。各画面へは左メニューから */
-  #pc, .pcHead { display: none; }
+  /* パソコンのホーム（2026-12-25 本人の指示）：全体の「今の数字」を大きく、「あと」は小さく。部署ごとは横いっぱい。画面の下まで空きなく埋める。
+     スマホの .goals などは使わず #pc だけで作る。各画面へは左メニューから */
+  #pc, .pcHead, #pcYear { display: none; }
   @media (min-width: 1024px) {
-    .tool, .rows, .rows ~ .note { display: none; }
-    /* 全体の数字を中心にする（2026-12-25 本人の指示）。自分の成績（.mine）はスマホだけ */
-    .mine, .ghint, .gbox .gh, .hero .logo, .htop h1, .htop p.en { display: none; }
-    .hero { padding: 16px 32px !important; } .hero::after { display: none; } .htop { align-items: center; min-height: 44px; }
-    .pcHead { display: block; } .pcHead b { font-size: 22px; } .pcHead span { margin-left: 14px; font-size: 14px; color: #c9d8f7; }
-    .htop .year:not(:empty) { margin-right: 56px; display: flex; align-items: center; gap: 14px; } .year small { white-space: nowrap; } .year b { margin: 0; font-size: 24px; } .year p { margin: 0 !important; white-space: nowrap; } .year div span { width: 110px; }
-    .goals { grid-template-columns: minmax(0, 1fr); margin-top: 18px; }
-    .gbox { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr); gap: 14px; padding: 0; border: 0; background: none; box-shadow: none; }
-    .gbox .gl { grid-template-columns: minmax(0, 1fr) auto; align-content: start; padding: 16px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); }
-    .gl .gk, .gl small, .gl .gb { grid-column: 1 / -1; } .gl .gk { margin-bottom: 2px; font-size: 14px; } .gl .gv { font-size: clamp(20px, 2.1vw, 32px); line-height: 1.35; white-space: nowrap; } .gl .gb { margin: 10px 0 8px; } .gl small { line-height: 1.6; font-size: 13px; }
-    .gbox .gh + .gl { background: #2a56a8; border-color: #2a56a8; } .gh + .gl .gk, .gh + .gl small, .gh + .gl .gv em { color: #d6e2fa !important; } .gh + .gl .gv, .gh + .gl .gp { color: #fff; } .gh + .gl .gv { font-size: clamp(24px, 3.2vw, 46px); line-height: 1.2; } .gh + .gl .gp { font-size: clamp(15px, 1.5vw, 20px); } .gh + .gl .gk::before { content: "チーム"; }
-    .gh + .gl .gb { height: 8px; background: rgba(255,255,255,.22); } .gh + .gl .gb i { background: #fff; }
-    #pc h2, #pc h2 small, #pc h2 a { white-space: nowrap; } #pc h2 small { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-    #pc { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; margin-top: 14px; } #pcDept, #pcFlow { grid-column: span 3; } #pcDay, #pcAp, #pcCl { grid-column: span 2; }
-    #pcDept table { width: 100%; border-collapse: collapse; font-size: 14px; } #pcDept th { padding: 4px 0; font-size: 12px; font-weight: 400; color: var(--sub); text-align: right; } #pcDept td { padding: 7px 0 7px 8px; border-top: 1px solid var(--line); text-align: right; white-space: nowrap; font-family: Inter, "Hiragino Sans", sans-serif; font-variant-numeric: tabular-nums; } #pcDept th:first-child, #pcDept td:first-child { padding-left: 0; text-align: left; font-weight: 700; } #pcDept td b { font-weight: 700; } #pcDept td.sb { color: var(--sub); font-size: 13px; } #pcDept tr:last-child td { font-weight: 700; }
-    .fl5 { display: grid; gap: 13px; } .fl5 div { display: grid; grid-template-columns: 38px minmax(0, 1fr) 84px 104px; align-items: center; gap: 10px; font-size: 14px; } .fl5 u { display: block; height: 18px; border-radius: 5px; background: var(--btn); min-width: 3px; } .fl5 b { text-align: right; white-space: nowrap; font-family: Inter, "Hiragino Sans", sans-serif; font-variant-numeric: tabular-nums; } .fl5 small { font-size: 12px; white-space: nowrap; }
-    .now { padding: 0 0 8px; font-size: 13px; color: var(--sub); }
-    .pcb { min-width: 0; padding: 16px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); }
-    .pcb h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 16px; } .pcb h2 small { font-size: 12px; font-weight: 400; } .pcb h2 a { margin-left: auto; font-size: 13px; color: var(--blue); text-decoration: none; }
-    .pcb .none { padding: 14px 0; font-size: 14px; color: var(--sub); }
-    .ap, .rkr { display: grid; align-items: center; gap: 0 12px; padding: 9px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink); text-decoration: none; }
-    h2 + .ap, h2 + .rkr { border-top: 0; }
-    .ap { grid-template-columns: 46px minmax(0, 1fr) auto; } .ap:hover b { color: var(--blue); }
-    .ap time, .rkr em, .rkr span { font-family: Inter, "Hiragino Sans", sans-serif; font-weight: 700; font-style: normal; font-variant-numeric: tabular-nums; }
-    .ap b, .ap small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ap small { font-size: 12px; margin-top: 2px; }
+    .tool, .rows, .rows ~ .note, .goals, .hero .logo, .htop h1, .htop p.en, #year, .hero::before, .hero::after { display: none !important; }
+    body.lf-side.pg-index { --pr: max(32px, calc(100vw - 264px - 1900px)); --hh: 72px; --g: 14px; padding-bottom: 0 !important; }
+    body.lf-side > .hero { height: var(--hh); padding: 0 32px !important; } .htop { height: 100%; align-items: center; }
+    .pcHead { display: block; white-space: nowrap; } .pcHead b { font-size: 22px; } .pcHead span { margin-left: 14px; font-size: 14px; color: #c9d8f7; }
+    #pcYear:not(:empty) { display: flex; align-items: baseline; gap: 12px; margin-right: 60px; white-space: nowrap; font-size: 13px; color: #c9d8f7; } #pcYear b { font-size: 24px; font-weight: 800; color: #fff; }
+    #pcYear, #pc b, #pc time, .rkr em, .rkr span { font-family: Inter, "Hiragino Sans", sans-serif; font-variant-numeric: tabular-nums; }
+    #pc { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: auto minmax(min-content, 1fr) minmax(min-content, 2fr); gap: var(--g); min-height: calc(100vh - var(--hh)); padding: var(--g) 0 20px; }
+    .pcb { display: flex; flex-direction: column; min-width: 0; padding: 16px 20px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); }
+    .pcb h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; font-size: 16px; white-space: nowrap; } .pcb h2 small { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 400; } .pcb h2 a { margin-left: auto; font-size: 13px; color: var(--blue); text-decoration: none; }
+    .pcb .none { margin: auto; font-size: 14px; color: var(--sub); }
+    #pcSales, #pcCount, #pcApo, #pcFlow, #pcDay, #pcRank { grid-column: span 4; } #pcDept { grid-column: 1 / -1; }
+    .kt { display: flex; justify-content: space-between; align-items: baseline; font-size: 14px; color: var(--sub); } .kt i { font-style: normal; font-size: 12px; }
+    .kv { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 2px 0 10px; white-space: nowrap; } .kv b { font-size: clamp(24px, 2.4vw, 42px); font-weight: 800; line-height: 1.25; letter-spacing: -.02em; } .kv span { font-size: 17px; font-weight: 800; color: var(--blue); }
+    .kb { height: 8px; margin-bottom: 10px; border-radius: 99px; background: var(--track); overflow: hidden; } .kb u { display: block; height: 100%; border-radius: 99px; background: var(--btn); }
+    .kn { display: flex; flex-direction: column; font-size: 13px; line-height: 1.6; color: var(--sub); }
+    #pcSales { background: #2a56a8; border-color: #2a56a8; color: #fff; } #pcSales .kt, #pcSales .kn { color: #d6e2fa; } #pcSales .kv span { color: #fff; } #pcSales .kb { background: rgba(255,255,255,.22); } #pcSales .kb u { background: #fff; }
+    .dps { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } .dp { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: 0 20px; border-left: 1px solid var(--line); } .dp:first-child { padding-left: 0; border-left: 0; } .dp:last-child { padding-right: 0; }
+    .dp h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 0; font-size: 15px; } .dp h3 small { font-size: 12px; font-weight: 400; } .dp .m { font-size: clamp(20px, 1.9vw, 30px); font-weight: 800; line-height: 1.4; letter-spacing: -.02em; white-space: nowrap; }
+    .dp .kb { height: 6px; margin: 4px 0 8px; } .dp .n { display: flex; gap: 4px 18px; font-size: 13px; color: var(--sub); white-space: nowrap; } .dp .n b { margin-left: 5px; font-size: 18px; color: var(--ink); } .dp .z { margin-top: 2px; font-size: 12px; color: var(--sub); white-space: nowrap; }
+    .dps.many .dp { padding: 0 10px; } .dps.many h3 small { display: none; } .dps.many .m { font-size: clamp(14px, 1.35vw, 26px); } .dps.many .n { gap: 8px; font-size: 11px; } .dps.many .n b { margin-left: 3px; font-size: 14px; } .dps.many .z { font-size: 11px; letter-spacing: -.03em; } /* 代理店・未設定が増えて5つ以上のとき */
+    .fl5 { flex: 1; display: flex; flex-direction: column; justify-content: space-around; gap: 6px; } .fl5 div { display: grid; grid-template-columns: 34px minmax(0, 1fr) 76px 100px; align-items: center; gap: 10px; font-size: 14px; } .fl5 u { display: block; height: 20px; border-radius: 5px; background: var(--btn); min-width: 4px; } .fl5 b { font-size: 16px; text-align: right; white-space: nowrap; } .fl5 small { font-size: 12px; text-align: right; white-space: nowrap; }
+    .now { padding-top: 8px; font-size: 12px; color: var(--sub); }
+    .td3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; } .td3 div { padding: 7px 10px; border-radius: 10px; background: var(--pale); font-size: 12px; color: var(--sub); white-space: nowrap; } .td3 b { display: block; font-size: 18px; color: var(--ink); }
+    .aps, .rks { flex: 1; display: flex; flex-direction: column; justify-content: space-around; }
+    .ap, .rkr { display: grid; align-items: center; gap: 0 12px; padding: 6px 0; font-size: 14px; color: var(--ink); text-decoration: none; }
+    .ap { grid-template-columns: 62px minmax(0, 1fr) auto; } .ap:hover b { color: var(--blue); } .ap time { font-weight: 700; } .ap time small { font-weight: 400; }
+    .ap b, .ap div small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ap small { font-size: 12px; }
     .ap i { padding: 3px 10px; border-radius: 99px; font-style: normal; font-size: 12px; font-weight: 700; background: var(--pale); color: var(--ink); }
     .ap i.done { background: rgba(39,174,96,.16); } .ap i.won { background: rgba(230,180,20,.28); } .ap i.pre { background: rgba(230,126,34,.18); }
     .ap.ng { opacity: .55; } .ap.ng b { text-decoration: line-through; }
-    .rkr { grid-template-columns: 26px minmax(0, 1fr) auto; } .rkr em { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 13px; color: var(--sub); }
+    #pcRank { gap: 10px; } .rkb { flex: 1; display: flex; flex-direction: column; } .rkb + .rkb { padding-top: 10px; border-top: 1px solid var(--line); } .rkb h2 { margin-bottom: 2px; }
+    .rkr { grid-template-columns: 24px minmax(0, 1fr) auto; padding: 4px 0; } .rkr span { font-weight: 700; } .rkr em { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 12px; font-weight: 700; font-style: normal; color: var(--sub); }
     .rkr.m1 em { background: #e9c46a; color: #18202e; } .rkr.m2 em { background: #cfd5de; color: #18202e; } .rkr.m3 em { background: #dcae86; color: #18202e; }
   }
-  @media (min-width: 1024px) and (max-width: 1240px) { .pcHead span, .year div span, #pc h2 small { display: none; } .year b { font-size: 20px; } .gbox .gl, .pcb { padding-left: 15px; padding-right: 15px; } .fl5 div { grid-template-columns: 34px minmax(0, 1fr) 62px 98px; gap: 8px; } .rkr { font-size: 13px; gap: 0 8px; } }
-  @media (min-width: 1024px) and (max-height: 860px) { .hero { padding-top: 8px !important; padding-bottom: 8px !important; } .goals { margin-top: 12px; } .gbox, #pc { gap: 10px; } #pc { margin-top: 10px; } .gbox .gl, .pcb { padding-top: 12px; padding-bottom: 12px; } #pcDept td { padding-top: 4px; padding-bottom: 4px; } .fl5 { gap: 8px; } .ap, .rkr { padding: 6px 0; } }
+  @media (min-width: 1024px) and (max-width: 1240px) { .pcHead span, .fl5 u, #pcFlow h2 small { display: none; } .pcb { padding-left: 14px; padding-right: 14px; } .fl5 div { grid-template-columns: 34px minmax(0, 1fr) 100px; } .kv b { font-size: 21px; } .kv span { font-size: 14px; } .kn { font-size: 11px; letter-spacing: -.04em; white-space: nowrap; } #pcRank h2 small { display: none; } .dp { padding: 0 12px; } .dp .n { gap: 10px; } .dp .n b { font-size: 16px; } .ap { grid-template-columns: 46px minmax(0, 1fr) auto; gap: 0 8px; } .kv span { font-size: 15px; } #pcYear:not(:empty) { gap: 8px; font-size: 12px; } }
+  @media (min-width: 1024px) and (max-height: 860px) { body.lf-side.pg-index { --hh: 58px; --g: 10px; } #pc { padding-bottom: 12px; } .pcb { padding-top: 11px; padding-bottom: 11px; } .pcb h2 { margin-bottom: 6px; } .kv { margin-bottom: 6px; } .kb { margin-bottom: 6px; } .ap { padding: 4px 0; } .rkr { padding: 2px 0; } .td3 div { padding: 4px 10px; } #pcRank { gap: 6px; } .rkb + .rkb { padding-top: 6px; } }
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Oswald:wght@400;500&family=Shippori+Mincho+B1:wght@700&display=swap" rel="stylesheet">
 <script>
@@ -348,10 +352,10 @@
   <div class="hero">
     <div class="logo"><svg class="mark" viewBox="345 157 536 536" aria-hidden="true"><path fill="#fff" d="M355 425 613 167 846 399H742L716 374 613 477H510L665 322 613 271 458 425Z"/><path fill="#fff" opacity=".55" d="M407 425H458L484 451H381ZM742 399H846L820 425H767Z"/><path fill="#fff" opacity=".8" d="M381 451H484L613 579 767 425H871L613 683Z"/></svg>LIEN FORT</div>
     <div class="htop"><div><h1>住宅設備</h1>
-    <p class="en">HOUSING EQUIPMENT</p><div class="pcHead" id="pcHead"></div></div><div class="year" id="year"></div></div>
+    <p class="en">HOUSING EQUIPMENT</p><div class="pcHead" id="pcHead"></div></div><div class="year" id="year"></div><div id="pcYear"></div></div>
   </div>
   <div class="goals" id="goals"></div>
-  <div id="pc"><section class="pcb" id="pcDept"></section><section class="pcb" id="pcFlow"></section><section class="pcb" id="pcDay"></section><section class="pcb" id="pcAp"></section><section class="pcb" id="pcCl"></section></div>
+  <div id="pc"><section class="pcb" id="pcSales"></section><section class="pcb" id="pcCount"></section><section class="pcb" id="pcApo"></section><section class="pcb" id="pcDept"></section><section class="pcb" id="pcFlow"></section><section class="pcb" id="pcDay"></section><section class="pcb" id="pcRank"></section></div>
   <!-- 営業ツール：地図・カウンター・商談予定を1つにまとめた（下のタブの画面 tabs.html。2026-12-19） -->
   <div class="tool">
     <a class="toolMain" href="tabs.html"><i><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/></svg></i>
@@ -425,23 +429,39 @@
       var h = '<div class="gbox"><div class="gh"><b>' + d.month + '月 チーム</b><span>TO GOAL</span></div>' +
         line('売上', T.sales, T.salesGoal, yen, '', 0, T.sales0) + line('件数', T.count, T.countGoal, num, '件', 0, T.count0) + line('アポ', T.apo, T.apoGoal, num, '件', T.apoSaiji) + '</div>';
       var c = me && d.closers.filter(function (x) { return x.name === me; })[0], a = me && d.apos.filter(function (x) { return x.name === me; })[0];
-      if (c || a) h += '<div class="gbox mine"><div class="gh"><b>' + esc(me) + '</b><span>MY GOAL</span></div>' +
+      if (c || a) h += '<div class="gbox"><div class="gh"><b>' + esc(me) + '</b><span>MY GOAL</span></div>' +
         (c ? line('売上', c.sales, c.salesGoal, yen, '', 0, c.sales0) + line('件数', c.count, c.countGoal, num, '件', 0, c.count0) : '') + (a ? line('アポ', a.a, a.goal, num, '件', a.sa) : '') + '</div>';
       else h += '<div class="ghint">' + (me ? esc(me) + ' さんの目標はまだありません' : 'KPI・ランキングの「自分の成績」で名前を選ぶと、自分の「あと」も出ます') + '</div>';
       box.innerHTML = h;
-      // パソコンだけ：ランキング（KPIと同じ並べ方。ここは上から3人）
-      rank('pcAp', 'アポ数', d.month + '月', d.apos.map(function (x) { return [x.name, Number(x.a) || 0]; }), function (v) { return num(v) + '件'; });
-      rank('pcCl', 'クローザー 売上', '取り消し後', d.closers.map(function (x) { return [x.name, Number(x.sales) || 0]; }), yen);
+      drawPc(d);
     }
-    function rank(id, title, sub, list, fmt) {
+    // ===== ここからパソコンだけ（#pc）。今の数字を大きく、「あと」は小さく（2026-12-25） =====
+    var tall = innerHeight >= 1000, $ = function (id) { return document.getElementById(id); };
+    function drawPc(d) {
+      var T = d.team;
+      var card = function (id, label, v, goal, fmt, u, note) {
+        v = Number(v) || 0; var p = goal ? v / goal : 0, left = goal - v;
+        $(id).innerHTML = '<div class="kt">' + label + '<i>' + d.month + '月の今</i></div><div class="kv"><b>' + fmt(v) + u + '</b>' + (goal ? '<span>' + (Math.floor(p * 1000) / 10) + '%</span>' : '') + '</div>' +
+          '<div class="kb"><u style="width:' + Math.min(100, Math.max(0, p * 100)) + '%"></u></div><div class="kn"><span>' + (goal ? '目標 ' + fmt(goal) + u + (left > 0 ? '（あと ' + fmt(left) + u + '）' : '（達成！）') : '目標なし') + '</span><span>' + note + '</span></div>';
+      };
+      card('pcSales', 'チーム売上', T.sales, T.salesGoal, yen, '', T.sales0 == null ? '' : '取り消し前 ' + yen(T.sales0));
+      card('pcCount', '契約件数', T.count, T.countGoal, num, '件', T.count0 == null ? '' : '取り消し前 ' + num(T.count0) + '件');
+      card('pcApo', 'アポ数', T.apo, T.apoGoal, num, '件', T.apoSaiji ? 'うち催事 ' + T.apoSaiji + '件' : '');
+      $('pcRank').innerHTML = rank('アポ数', d.month + '月', d.apos.map(function (x) { return [x.name, Number(x.a) || 0]; }), function (v) { return num(v) + '件'; }) +
+        rank('クローザー売上', '取り消し後', d.closers.map(function (x) { return [x.name, Number(x.sales) || 0]; }), yen);
+      var y = d.year, oku = function (v) { return v >= 1e8 ? Math.floor(v / 1e6) / 100 + '億円' : num(Math.floor(v / 1e4)) + '万円'; };
+      $('pcYear').innerHTML = y && y.sales ? '<span>' + y.y + '年の売上' + (y.from > 1 ? '（' + y.from + '〜' + y.to + '月）' : '') + '</span><b>' + oku(y.sales) + '</b>' +
+        (y.goal ? '<span>目標 ' + oku(y.goal) + 'の ' + (Math.floor(y.sales / y.goal * 1000) / 10) + '%' + (y.sales < y.goal && y.need ? '・' + (y.months > 1 ? '毎月' : '今月') + ' ' + oku(Math.ceil(y.need / 1e6) * 1e6) + ' 必要' : '') + '</span>' : '') : '';
+    }
+    function rank(title, sub, list, fmt) { // KPIと同じ並べ方。上から3人（縦に長い画面は5人）
       var no = 0, last = null;
-      list = list.filter(function (x) { return x[0] && x[1] > 0; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 3);
-      document.getElementById(id).innerHTML = '<h2>' + title + '<small>' + sub + '</small><a href="kpi.html">すべて見る</a></h2>' + (list.map(function (x, i) {
+      list = list.filter(function (x) { return x[0] && x[1] > 0; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, tall ? 5 : 3);
+      return '<div class="rkb"><h2>' + title + '<small>' + sub + '</small><a href="kpi.html">すべて見る</a></h2><div class="rks">' + (list.map(function (x, i) {
         if (x[1] !== last) { no = i + 1; last = x[1]; }
         return '<div class="rkr m' + no + '"><em>' + no + '</em><div>' + esc(x[0]) + '</div><span>' + fmt(x[1]) + '</span></div>';
-      }).join('') || '<div class="none">まだありません</div>');
+      }).join('') || '<div class="none">まだありません</div>') + '</div></div>';
     }
-    // パソコンだけ：部署ごとと、叩きから契約までの流れ（2026-12-25）。数え方は KPI・ランキングの「部署ごと」「逆算」と同じ（kpiData）
+    // 部署ごとと、叩きから契約までの流れ（2026-12-25）。数え方は KPI・ランキングの「部署ごと」「逆算」と同じ（kpiData）
     var K = null, REG = null;
     var sum = function (l, k) { return (l || []).reduce(function (t, x) { return t + (Number(x[k]) || 0); }, 0); };
     var pct = function (a, b) { return b ? (Math.round(a / b * 1000) / 10) + '%' : '-'; };
@@ -459,32 +479,38 @@
       if (!K || !K.apAll) return;
       if (!REG) try { REG = JSON.parse(store('lfRegions') || 'null'); } catch (e) {}
       if (!REG || !Object.keys(REG).length) { REG = {}; google.script.run.withSuccessHandler(function (r) { REG = r || {}; drawAll(); }).withFailureHandler(function () {}).lfRegions(); }
-      var dept = deptOf(REG), ag = {}, O = {}, T = { s: 0, c: 0, a: 0, s0: 0 };
+      var dept = deptOf(REG), ag = {}, O = {}, T = { s: 0, c: 0, a: 0, s0: 0, g: 0 };
       K.apos.forEach(function (x) { if (x.group === '代理店') ag[x.name] = 1; });
-      var add = function (n, k, v) { v = Number(v) || 0; var d = dept(n) || (ag[n] ? '代理店' : '未設定'); O[d] = O[d] || { s: 0, c: 0, a: 0, s0: 0 }; O[d][k] += v; T[k] += v; };
+      var add = function (n, k, v) { v = Number(v) || 0; var d = dept(n) || (ag[n] ? '代理店' : '未設定'); O[d] = O[d] || { s: 0, c: 0, a: 0, s0: 0, g: 0 }; O[d][k] += v; T[k] += v; };
       K.apAll.forEach(function (x) { add(x.name, 's', x.sales); add(x.name, 'c', x.count); add(x.name, 's0', x.sales0); });
-      K.apos.forEach(function (x) { if (x.name) add(x.name, 'a', x.a); });
-      var tr = function (n, x) { x = x || { s: 0, c: 0, a: 0, s0: 0 }; return '<tr><td>' + n + '</td><td><b>' + yen(x.s) + '</b></td><td class="sb">' + yen(x.s0) + '</td><td>' + x.c + '件</td><td>' + x.a + '件</td></tr>'; };
-      document.getElementById('pcDept').innerHTML = '<h2>部署ごと<small>' + K.month + '月・アポを取った人の部署</small><a href="kpi.html">くわしく</a></h2><table><tr><th>部署</th><th>売上</th><th>取り消し前</th><th>件数</th><th>アポ</th></tr>' +
-        ['関西', '催事', '関東', '九州'].concat(['代理店', '未設定'].filter(function (d) { var o = O[d]; return o && (o.s || o.c || o.a || o.s0); })).map(function (d) { return tr(d, O[d]); }).join('') + tr('合計', T) + '</table>';
+      K.apos.forEach(function (x) { if (x.name) { add(x.name, 'a', x.a); add(x.name, 'g', x.goal); } });
+      var dp = function (n) {
+        var x = O[n] || { s: 0, c: 0, a: 0, s0: 0, g: 0 };
+        return '<div class="dp"><h3>' + n + '<small>全体の ' + pct(x.s, T.s) + '</small></h3><b class="m">' + yen(x.s) + '</b><div class="kb"><u style="width:' + (T.s ? x.s / T.s * 100 : 0) + '%"></u></div>' +
+          '<div class="n"><span>件数<b>' + x.c + '件</b></span><span>アポ<b>' + x.a + '件</b></span></div><div class="z">取り消し前 ' + yen(x.s0) + '</div></div>';
+      };
+      var L = ['関西', '催事', '関東', '九州'].concat(['代理店', '未設定'].filter(function (d) { var o = O[d]; return o && (o.s || o.c || o.a || o.s0); }));
+      $('pcDept').innerHTML = '<h2>部署ごと<small>' + K.month + '月・アポを取った人の部署で数えた売上（取り消し後）</small><a href="kpi.html">くわしく</a></h2><div class="dps' + (L.length > 4 ? ' many' : '') + '">' + L.map(dp).join('') + '</div>';
       var k = sum(K.players, 'k'), t = sum(K.players, 't'), a = T.a, sj = sum(K.apos, 'sa'), m = sum(K.closers, 's'), c = T.c;
       // 棒は件数の差が大きすぎるので平方根の長さ（目で順に減るのが分かればよい）
       var row = function (n, v, u, note) { return '<div><span>' + n + '</span><u style="width:' + (k ? Math.min(100, Math.sqrt(v / k) * 100) : 0) + '%"></u><b>' + num(v) + u + '</b><small>' + note + '</small></div>'; };
-      document.getElementById('pcFlow').innerHTML = '<h2>叩きから契約まで<small>' + K.month + '月・全体</small><a href="kpi.html">くわしく</a></h2><div class="fl5">' +
+      $('pcFlow').innerHTML = '<h2>叩きから契約まで<small>' + K.month + '月・全体</small><a href="kpi.html">くわしく</a></h2><div class="fl5">' +
         row('叩き', k, '軒', '') + row('対面', t, '件', '対面率 ' + pct(t, k)) + row('アポ', a, '件', 'アポ率 ' + pct(a - sj, t)) + row('商談', m, '件', '商談化率 ' + pct(m, a)) + row('契約', c, '件', '成約率 ' + pct(c, m)) + '</div>' +
-        '<div class="now" style="padding:10px 0 0">契約は取り消し後' + (sj ? '、アポ率は催事の' + sj + '件を除く' : '') + '</div>';
-      var n = document.getElementById('pcNow'), P = K.today === new Date().toLocaleDateString('sv-SE') && K.todayPlayers || [];
-      if (n) n.textContent = '今日：叩き ' + num(sum(P, 'k')) + '軒・対面 ' + num(sum(P, 't')) + '件・アポ ' + num(sum(P, 'a')) + '件（' + P.length + '人）';
+        '<div class="now">契約は取り消し後' + (sj ? '、アポ率は催事の' + sj + '件を除く' : '') + '</div>';
+      var n = $('pcNow'), P = K.today === new Date().toLocaleDateString('sv-SE') && K.todayPlayers || [];
+      if (n) n.innerHTML = [['今日の叩き', 'k', '軒'], ['対面', 't', '件'], ['アポ', 'a', '件']].map(function (x) { return '<div>' + x[0] + '<b>' + num(sum(P, x[1])) + x[2] + '</b></div>'; }).join('');
     }
-    // パソコンだけ：今日の商談（全部の地域）。前確NGは下にまとめる
+    // 今日と明日の商談（全部の地域）。前確NGは下にまとめる。今日が多い日は明日を出さない
     function drawDay(r) {
       var st = function (a) { return a.result ? [a.result === '成約' ? 'won' : '', a.result] : /^NG/.test(a.precheckDone || '') ? ['ng', '前確NG'] : a.precheckDone ? ['done', '前確完了'] : ['pre', '前確前']; };
-      var l = (r.appts || []).concat(r.shoho || []).map(function (a) { return { a: a, s: st(a), t: a.start || a.time }; })
-        .sort(function (x, y) { return (x.s[0] === 'ng') - (y.s[0] === 'ng') || String(x.t).localeCompare(String(y.t)); });
-      document.getElementById('pcDay').innerHTML = '<h2>今日の商談<small>' + l.length + '件</small><a href="yotei.html">商談予定を開く</a></h2><div class="now" id="pcNow"></div>' + (l.slice(0, 3).map(function (x) {
+      var day = new Date().toLocaleDateString('sv-SE'), max = tall ? 6 : 4;
+      var l = (r.appts || []).concat(r.shoho || []).map(function (a) { return { a: a, s: st(a), t: a.start || a.time, n: a.date > day ? 1 : 0 }; })
+        .sort(function (x, y) { return x.n - y.n || (x.s[0] === 'ng') - (y.s[0] === 'ng') || String(x.t).localeCompare(String(y.t)); });
+      var c0 = l.filter(function (x) { return !x.n; }).length, c1 = l.length - c0;
+      $('pcDay').innerHTML = '<h2>商談<small>今日 ' + c0 + '件・明日 ' + c1 + '件</small><a href="yotei.html">商談予定を開く</a></h2><div class="td3" id="pcNow"></div><div class="aps">' + (l.slice(0, max).map(function (x) {
         var a = x.a, who = [a.kind === 'shoho' ? '催事 初訪' : a.area, a.ap && 'AP ' + a.ap, a.cl && 'CL ' + a.cl].filter(Boolean).join('・');
-        return '<a class="ap ' + (x.s[0] === 'ng' ? 'ng' : '') + '" href="yotei.html"><time>' + esc(x.t) + '</time><div><b>' + esc(a.customer) + '</b><small>' + esc(who) + '</small></div><i class="' + x.s[0] + '">' + esc(x.s[1]) + '</i></a>';
-      }).join('') || '<div class="none">今日の予定はありません</div>') + (l.length > 3 ? '<div class="now" style="padding:6px 0 0">ほか ' + (l.length - 3) + '件</div>' : '');
+        return '<a class="ap ' + (x.s[0] === 'ng' ? 'ng' : '') + '" href="yotei.html"><time><small>' + (x.n ? '明日' : '今日') + '</small> ' + esc(x.t) + '</time><div><b>' + esc(a.customer) + '</b><small>' + esc(who) + '</small></div><i class="' + x.s[0] + '">' + esc(x.s[1]) + '</i></a>';
+      }).join('') || '<div class="none">今日と明日の予定はありません</div>') + '</div>' + (l.length > max ? '<div class="now">ほか ' + (l.length - max) + '件</div>' : '');
       drawAll();
     }
     try { draw(JSON.parse(store('homeCache') || 'null')); } catch (e) {}
@@ -495,11 +521,10 @@
     function startPc() {
       if (!mq.matches || started) return;
       started = true;
-      var $ = function (id) { return document.getElementById(id); };
       var td = new Date(), day = td.toLocaleDateString('sv-SE'), last = new Date(td.getFullYear(), td.getMonth() + 1, 0).getDate() - td.getDate();
-      var T = { pcDept: '部署ごと', pcFlow: '叩きから契約まで', pcDay: '今日の商談' };
+      var T = { pcDept: '部署ごと', pcFlow: '叩きから契約まで', pcDay: '商談' };
       var put = function (id, t) { $(id).innerHTML = '<h2>' + T[id] + '</h2><div class="none">' + esc(t) + '</div>'; };
-      $('pcHead').innerHTML = '<b>' + (td.getMonth() + 1) + '月' + td.getDate() + '日（' + '日月火水木金土'[td.getDay()] + '）</b><span>今月は今日を入れてあと' + (last + 1) + '日</span>';
+      $('pcHead').innerHTML = '<b>' + (td.getMonth() + 1) + '月' + td.getDate() + '日（' + '日月火水木金土'[td.getDay()] + '）</b><span>今月あと' + (last + 1) + '日（今日を入れて）</span>';
       Object.keys(T).forEach(function (id) { put(id, '読み込み中…'); });
       try { K = JSON.parse(store('kpiCache0') || 'null'); } catch (e) {}
       if (K && String(K.today).slice(0, 7) !== day.slice(0, 7)) K = null; // 先月の残りは出さない
@@ -507,7 +532,7 @@
       drawAll();
       google.script.run.withSuccessHandler(function (r) { K = r; store('kpiCache0', JSON.stringify(r)); drawAll(); })
         .withFailureHandler(function (e) { if (!K) ['pcDept', 'pcFlow'].forEach(function (id) { put(id, '読み込めませんでした（' + e.message + '）'); }); }).kpiData('', false);
-      google.script.run.withSuccessHandler(drawDay).withFailureHandler(function (e) { put('pcDay', '読み込めませんでした（' + e.message + '）'); }).yData(day, day);
+      google.script.run.withSuccessHandler(drawDay).withFailureHandler(function (e) { put('pcDay', '読み込めませんでした（' + e.message + '）'); }).yData(day, new Date(td.getFullYear(), td.getMonth(), td.getDate() + 1).toLocaleDateString('sv-SE'));
     }
     startPc();
     if (mq.addEventListener) mq.addEventListener('change', startPc);
