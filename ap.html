@@ -23,6 +23,11 @@
   .ok { width: 100%; margin: 22px 0 10px; padding: 16px; font-size: 18px; font-weight: 600; border: 0; border-radius: 12px; background: #27ae60; color: #fff; }
   .ok:active { transform: scale(.97); }
   #msg { text-align: center; min-height: 20px; font-size: 15px; color: #27ae60; font-weight: 600; }
+  #notes { white-space: pre-line; margin-top: 10px; padding: 12px; border-radius: 10px; background: #fdecea; color: #a5281b; font-size: 14px; }
+  #notes button { display: block; width: 100%; margin-top: 10px; padding: 11px; font-size: 15px; font-weight: 600; border: 1px solid #a5281b; border-radius: 10px; background: #fff; color: #a5281b; }
+  .vt { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .vt > * { min-width: 0; }
+  #vnote { font-size: 13px; margin-top: 6px; color: #666; }
   #pending { display: none; white-space: pre-line; margin-top: 10px; padding: 10px; border-radius: 10px; background: #fff3cd; color: #7a5b00; font-size: 14px; text-align: center; }
   .count { text-align: center; font-size: 14px; color: #666; margin-bottom: 30px; }
   .sides { display: flex; gap: 8px; }
@@ -268,9 +273,13 @@
   <label>年齢</label><input id="age" type="number" inputmode="numeric" placeholder="例：65">
   <label>連絡先</label><input id="tel" type="tel" inputmode="tel" placeholder="例：09012345678">
   <label>設置先エリア</label><input id="area" placeholder="例：川西市">
-  <label>次回対応日</label><input id="next" type="date">
+  <label>初訪の日付・時間（決まっていれば）</label>
+  <div class="vt"><input id="visit" type="date" aria-label="初訪の日付"><select id="vtime" aria-label="初訪の時間"><option value="">時間</option></select></div>
+  <div id="vnote" class="note">入れると、商談予定の「催事 初訪」にも自動で入ります</div>
+  <label>次回対応日（初訪がまだの人）</label><input id="next" type="date">
   <button class="ok" id="send">登録する</button>
   <div id="msg"></div>
+  <div id="notes" hidden></div>
   <div id="pending"></div>
   <div class="count" id="count"></div>
 
@@ -285,7 +294,8 @@
   let sending = false, lastError = '', registered = 0, side = '';
 
   // 登録はまずスマホに保存し（未送信）、電波があれば送る。電波がない間はたまっていき、戻ったら送る
-  let queue = [], cqueue = [];
+  let queue = [], cqueue = [], notes = [];
+  try { notes = JSON.parse(localStorage.getItem('apNotes')) || []; } catch (e) {}
   try { queue = JSON.parse(localStorage.getItem('apQueue')) || []; } catch (e) {}
   try { cqueue = JSON.parse(localStorage.getItem('apCloseQueue')) || []; } catch (e) {}
   function saveQueue() { try { localStorage.setItem('apQueue', JSON.stringify(queue)); localStorage.setItem('apCloseQueue', JSON.stringify(cqueue)); } catch (e) {} }
@@ -301,6 +311,35 @@
     $(id).add(new Option(v, v), $(id).options.length - 1);
   }
 
+  // 初訪の時間：10:00〜18:00。電波があれば、その日に入れられない時間を消す
+  const VT = [...Array(17)].map((_, i) => String(10 + Math.floor(i / 2)).padStart(2, '0') + (i % 2 ? ':30' : ':00'));
+  const VN = '入れると、商談予定の「催事 初訪」にも自動で入ります';
+  function vTimes(free) {
+    const cur = $('vtime').value;
+    $('vtime').innerHTML = '<option value="">時間</option>' + VT.map(t => '<option value="' + t + '"' + (free && !free.includes(t) ? ' disabled' : '') + '>' + t + (free && !free.includes(t) ? '（×）' : '') + '</option>').join('');
+    $('vtime').value = !free || free.includes(cur) ? cur : '';
+  }
+  function vLoad() {
+    const d = $('visit').value;
+    vTimes(); $('vnote').textContent = VN;
+    if (!d) return;
+    google.script.run.withSuccessHandler(r => {
+      if ($('visit').value !== d) return;
+      vTimes(r.times);
+      $('vnote').textContent = r.n >= r.max ? 'この日の初訪は ' + r.max + ' 件で埋まっています。別の日を選んでください' : 'この日の初訪 ' + r.n + '/' + r.max + '件' + (r.times.length < VT.length ? '（×は商談が満枠で入れられない時間）' : '');
+    }).withFailureHandler(() => {}).yShohoFree(d);
+  }
+  // 登録はできたが初訪に入れられなかった人。「確認した」を押すまで残す
+  function showNotes() {
+    const el = $('notes');
+    el.hidden = !notes.length;
+    el.textContent = notes.map(n => '⚠️ ' + n.customer + '：登録はできましたが、初訪（' + n.date.slice(5).replace('-', '/') + ' ' + n.time + '）は入っていません。\n' + n.error).join('\n\n') + '\n別の時間は「催事」→「お客様」→「初訪を入れる」から選んでください';
+    const b = document.createElement('button');
+    b.textContent = '確認した';
+    b.onclick = () => { notes = []; try { localStorage.removeItem('apNotes'); } catch (e) {} showNotes(); };
+    el.appendChild(b);
+  }
+
   function render() {
     const n = queue.length + cqueue.length;
     $('pending').style.display = n ? 'block' : 'none';
@@ -311,13 +350,16 @@
   function send() {
     const it = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 8), ts: Date.now(),
       venue: val('venue'), ap: val('ap'), cc: val('cc'), qp: val('qp'), customer: $('customer').value.trim(),
-      age: $('age').value, tel: $('tel').value.replace(/[^\d-]/g, ''), area: $('area').value.trim(), next: $('next').value, side: side };
+      age: $('age').value, tel: $('tel').value.replace(/[^\d-]/g, ''), area: $('area').value.trim(), next: $('next').value, side: side,
+      visit: $('visit').value, vtime: $('vtime').value };
     if (!it.venue || !it.ap || !it.customer || !side) { alert('催事会場・AP・お客様の名前・両面／片面を入れてください'); return; }
-    if (!confirm(it.customer + '（' + side + '）\nこの内容で登録しますか？')) return;
+    if (!it.visit !== !it.vtime) { alert('初訪は日付と時間の両方を選んでください（決まっていなければ両方空のまま）'); return; }
+    if (!confirm(it.customer + '（' + side + '）' + (it.visit ? '\n初訪 ' + it.visit.slice(5).replace('-', '/') + ' ' + it.vtime : '\n初訪はまだ') + '\nこの内容で登録しますか？')) return;
     queue.push(it); saveQueue();
     SELECTS.forEach(id => { if (it[id] && $(id).value === OTHER) { remember(id, it[id]); $(id).value = it[id]; $(id + '-o').style.display = 'none'; } });
     try { KEEP.forEach(id => localStorage.setItem('ap-' + id, $(id).value)); } catch (e) {}
-    ['customer', 'age', 'tel', 'area', 'next'].forEach(id => $(id).value = '');
+    ['customer', 'age', 'tel', 'area', 'next', 'visit'].forEach(id => $(id).value = '');
+    vLoad();
     setSide('');
     registered++;
     $('msg').textContent = '登録しました：' + it.customer + (navigator.onLine ? '' : '（電波が戻ったら送ります）');
@@ -336,6 +378,9 @@
         sending = false;
         queue = queue.filter(q => !r.done.includes(q.id));
         lastError = r.errors.join('\n');
+        const vs = r.visits || [], bad = vs.filter(v => v.error), ok = vs.filter(v => !v.error);
+        if (ok.length) $('msg').textContent = '登録して、初訪にも入れました：' + ok.map(v => v.customer + '（' + v.date.slice(5).replace('-', '/') + ' ' + v.time + '）').join('、');
+        if (bad.length) { notes = notes.concat(bad); try { localStorage.setItem('apNotes', JSON.stringify(notes)); } catch (e) {} showNotes(); }
         saveQueue(); render();
         if ((queue.length || cqueue.length) && r.done.length) flush();
       })
@@ -369,6 +414,8 @@
 
   SELECTS.forEach(id => $(id).onchange = () => { $(id + '-o').style.display = $(id).value === OTHER ? 'block' : 'none'; });
   $('send').onclick = send;
+  $('visit').onchange = vLoad;
+  vTimes(); showNotes();
   document.querySelectorAll('.sides button').forEach(b => b.onclick = () => setSide(b.dataset.side));
   window.addEventListener('online', flush);
   setInterval(flush, 20000);

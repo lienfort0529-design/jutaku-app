@@ -30,6 +30,7 @@
   .kv div { display: flex; flex-direction: column; } .kv small { font-size: 11px; } .kv b { font-size: 15px; font-family: var(--num, sans-serif); }
   .chip { font-size: 12px; padding: 2px 9px; border-radius: 10px; font-weight: 600; white-space: nowrap; }
   .meta { font-size: 13px; margin-top: 4px; }
+  .vbtn { margin-top: 10px; width: 100%; padding: 10px; font-size: 15px; font-weight: 600; border-radius: 10px; border: 1px solid #8e44ad; background: transparent; color: #8e44ad; }
   .note { font-size: 13px; margin: 6px 0; }
   #msg { text-align: center; font-size: 14px; min-height: 20px; margin: 6px 0; }
   .sheet { display: none; position: fixed; inset: 0; z-index: 20; overflow-y: auto; padding: 16px 16px 40px; }
@@ -289,6 +290,12 @@
     <div id="eForm"></div>
     <div class="acts"><button class="cancel" id="eCancel">やめる</button><button class="ok" id="eSave">保存</button></div>
   </div></div>
+  <div class="sheet" id="visit"><div class="in">
+    <h3 id="vTitle"></h3><div class="note">商談予定の「催事 初訪」に入ります。住所などは、あとから商談予定の「編集」で足せます</div>
+    <label>初訪の日付</label><input type="date" id="vDate"><label>時間</label><select id="vTime"></select>
+    <div class="note" id="vNote"></div>
+    <div class="acts"><button class="cancel" id="vCancel">やめる</button><button class="ok" id="vSave">初訪を入れる</button></div>
+  </div></div>
   <datalist id="dlNames"></datalist><datalist id="dlVenues"></datalist><datalist id="dlProducts"></datalist>
   <div id="overlay"><div class="spinner"></div>読み込み中…</div>
 
@@ -371,6 +378,15 @@
       el.innerHTML = '<div class="t"><b>' + esc(v[CI.customer]) + '</b><span class="chip" style="background:' + (ST_COLOR[v[CI.status]] || '#8a93a3') + ';color:#fff">' + esc(v[CI.status] || '未設定') + '</span></div>' +
         '<div class="meta">' + esc((v[CI.date] ? dayText(v[CI.date]) + ' ' : '') + v[CI.venue] + (v[CI.area] ? ' ／ ' + v[CI.area] : '')) + '</div>' +
         '<div class="meta">AP ' + esc(v[CI.ap] || '-') + ' ／ CL ' + esc(v[CI.cl] || '-') + (v[CI.next] ? ' ／ 次回 ' + esc(dayText(v[CI.next])) : '') + '</div>';
+      // 初訪・商談のつなぎ（2026-12-25）
+      const l = (D.links || {})[c.no];
+      if (l) el.insertAdjacentHTML('beforeend', '<div class="meta"><b>' + (l.kind ? '初訪 ' : '商談 ') + esc(dayText(l.date) + ' ' + l.time) + '</b>' + (l.result ? '（' + esc(l.result) + '）' : '') + '</div>');
+      if (D.links && (l ? l.kind && l.result === '見送り' : ['', 'アポ獲得', '図面回収完了'].includes(v[CI.status] || ''))) { // 商談まで進んだ人には出さない
+        const b = document.createElement('button');
+        b.className = 'vbtn'; b.textContent = l ? '初訪を入れ直す' : '初訪を入れる';
+        b.onclick = e => { e.stopPropagation(); openVisit(c); };
+        el.appendChild(b);
+      }
       el.onclick = () => openCust(c);
       $('cList').appendChild(el);
     });
@@ -391,6 +407,39 @@
       return '<label>' + esc(h) + '</label>' + f;
     }).join('');
     $('edit').classList.add('open');
+  }
+
+  // ===== 初訪を入れる =====
+  function vTimes(free) {
+    const cur = $('vTime').value;
+    $('vTime').innerHTML = '<option value="">選択</option>' + D.shohoTimes.map(t => { const x = free && !free.includes(t); return '<option value="' + t + '"' + (x ? ' disabled' : '') + '>' + t + (x ? '（×）' : '') + '</option>'; }).join('');
+    $('vTime').value = !free || free.includes(cur) ? cur : '';
+  }
+  function vLoad() {
+    const d = $('vDate').value;
+    vTimes(); $('vNote').textContent = '';
+    if (!d) return;
+    $('vNote').textContent = '空きを確認中…';
+    google.script.run.withSuccessHandler(r => {
+      if ($('vDate').value !== d) return;
+      vTimes(r.times);
+      $('vNote').textContent = r.n >= r.max ? 'この日の初訪は ' + r.max + ' 件で埋まっています' : 'この日の初訪 ' + r.n + '/' + r.max + '件' + (r.times.length < D.shohoTimes.length ? '（×は商談が満枠で入れられない時間）' : '');
+    }).withFailureHandler(() => { $('vNote').textContent = ''; }).yShohoFree(d);
+  }
+  function openVisit(c) {
+    editing = { kind: 'visit', c: c };
+    $('vTitle').textContent = c.v[CI.customer] + ' の初訪';
+    const n = c.v[CI.next];
+    $('vDate').value = /^\d{4}-/.test(n || '') && n >= D.today ? n : '';
+    $('vTime').value = ''; vLoad();
+    $('visit').classList.add('open');
+  }
+  function saveVisit() {
+    const c = editing.c, d = $('vDate').value, t = $('vTime').value;
+    if (!d || !t) { alert('日付と時間を選んでください'); return; }
+    setBusy(true, '保存中…');
+    google.script.run.withSuccessHandler(r => { $('visit').classList.remove('open'); got(r); $('msg').textContent = '初訪を入れました：' + c.v[CI.customer] + ' ' + dayText(d) + ' ' + t; })
+      .withFailureHandler(e => { setBusy(false); alert(e.message); }).saijiShoho(c.no, c.v[CI.customer], d, t);
   }
 
   // ===== 保存 =====
@@ -419,6 +468,9 @@
   $('cq').oninput = renderCust;
   $('eCancel').onclick = () => $('edit').classList.remove('open');
   $('eSave').onclick = save;
+  $('vCancel').onclick = () => $('visit').classList.remove('open');
+  $('vSave').onclick = saveVisit;
+  $('vDate').onchange = vLoad;
   view = store('saijiView') === 'cust' ? 'cust' : 'nippo';
   load();
 </script>

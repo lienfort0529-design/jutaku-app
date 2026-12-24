@@ -48,6 +48,8 @@
   .btns { display: flex; gap: 6px; margin-top: 10px; }
   .btns > * { flex: 1; padding: 10px 0; font-size: 15px; font-weight: 600; border-radius: 10px; border: 1px solid #2980b9; background: #fff; color: #2980b9; text-align: center; text-decoration: none; }
   .btns .map { border-color: #27ae60; color: #27ae60; }
+  .sha .go { background: #8e44ad !important; border-color: #8e44ad !important; color: #fff !important; }
+  .sha .no { border-color: #8a93a3 !important; color: var(--sub) !important; }
   .add { width: 100%; padding: 13px; font-size: 16px; font-weight: 600; border-radius: 12px; border: 2px dashed #27ae60; background: #fff; color: #27ae60; margin-top: 4px; }
   .sheet { display: none; position: fixed; inset: 0; background: #f4f5f7; z-index: 10; overflow-y: auto; padding: 16px; }
   .sheet.open { display: block; }
@@ -429,6 +431,15 @@
     <button class="del hide" id="delForm">この予定を消す</button>
   </div>
 
+  <!-- 初訪の再訪 -->
+  <div class="sheet" id="again">
+    <h2 id="agTitle"></h2>
+    <div class="note">中身はそのままで、次の初訪が入ります。今の予定は「再訪へ」と出て残ります</div>
+    <label>次の日付</label><input type="date" id="agDate"><label>時間</label><select id="agTime"></select>
+    <div class="note" id="agNote"></div>
+    <div class="actions"><button class="cancel" id="agCancel">やめる</button><button class="ok" id="agSave">再訪を入れる</button></div>
+  </div>
+
   <!-- 結果 -->
   <div class="sheet" id="res">
     <h2 id="resTitle"></h2>
@@ -708,6 +719,35 @@
     return age != null && age <= 79 && d.both === '○' && elec != null && elec >= 5000 && batt ? 'ok' : 'ng';
   }
 
+  // 必須なのに空の項目（お客様登録から自動で入った初訪に「あとで入力」と出す）
+  const lacks = a => (a.address ? [] : ['住所']).concat(a.map ? [] : ['マップURL'], cfg.fields.filter(f => f.req && shown(f, a.detail || {}) && !(a.detail || {})[f.key]).map(f => f.label));
+  // 再訪：次の日付・時間だけ選ぶ
+  function agTimes(free) {
+    $('agTime').innerHTML = '<option value="">選択</option>' + cfg.shohoTimes.map(t => { const x = free && !free.includes(t); return '<option value="' + t + '"' + (x ? ' disabled' : '') + '>' + t + (x ? '（×）' : '') + '</option>'; }).join('');
+  }
+  function openAgain(a) {
+    editing = a;
+    $('agTitle').textContent = a.customer + ' の再訪';
+    $('agDate').value = ''; $('agNote').textContent = ''; agTimes();
+    $('again').classList.add('open');
+  }
+  function agLoad() {
+    const d = $('agDate').value;
+    agTimes(); $('agNote').textContent = '';
+    if (!d) return;
+    google.script.run.withSuccessHandler(r => {
+      if ($('agDate').value !== d) return;
+      const cur = $('agTime').value;
+      agTimes(r.times); $('agTime').value = r.times.includes(cur) ? cur : '';
+      $('agNote').textContent = r.n >= r.max ? 'この日の初訪は ' + r.max + ' 件で埋まっています' : 'この日の初訪 ' + r.n + '/' + r.max + '件' + (r.times.length < cfg.shohoTimes.length ? '（×は商談が満枠で入れられない時間）' : '');
+    }).withFailureHandler(() => {}).yShohoFree(d);
+  }
+  function saveAgain() {
+    const a = editing, d = $('agDate').value, t = $('agTime').value;
+    if (!d || !t) { alert('次の日付と時間を選んでください'); return; }
+    call('yShoho', [a.id, 'again', d, t], '保存中…', () => { $('again').classList.remove('open'); $('msg').textContent = '再訪を入れました：' + label(d) + ' ' + t + ' ' + a.customer; });
+  }
+
   function card(a, withDate) {
     const d = document.createElement('div');
     d.className = 'card';
@@ -715,13 +755,24 @@
       '<div class="btns"><a class="map" target="_blank">地図</a><button class="rb">結果</button><button class="eb">編集</button></div>';
     d.querySelector('b').textContent = (withDate ? label(a.date) + ' ' : '') + timeText(a) + '　' + a.customer;
     if (a.town) d.querySelector('b').insertAdjacentHTML('beforeend', '<span class="twn">' + esc(a.town) + '</span>'); // 2026-12-03
-    const rk = rankOf(a);
-    d.classList.add('rk-' + rk);
-    d.querySelector('b').insertAdjacentHTML('beforeend', '<span class="rkb ' + rk + '">' + (rk === 'ok' ? 'アポ有効' : '無効') + '</span>');
+    const rk = rankOf(a), later = a.kind === 'shoho' && !a.result && lacks(a).length; // 入力の途中は「無効」と出さない（2026-12-25）
+    if (!later) d.classList.add('rk-' + rk);
+    if (!later) d.querySelector('b').insertAdjacentHTML('beforeend', '<span class="rkb ' + rk + '">' + (rk === 'ok' ? 'アポ有効' : '無効') + '</span>');
     if (a.kind !== 'shoho') d.querySelector('b').insertAdjacentHTML('beforeend', (a.area ? '<span class="arb ' + grp(a) + '">' + esc(a.area) + '</span>' : '<span class="arb" style="background:#8a93a3">枠未設定</span>') + (isOver(a) ? '<span class="arb ov">溢れ</span>' : ''));
     const st = d.querySelector('.st');
-    st.textContent = a.kind === 'shoho' ? (/^商談へ/.test(a.result || '') ? a.result : '催事 初訪') : a.result || '結果まだ';
-    if (a.kind === 'shoho') { st.classList.add('shoho'); d.querySelector('.rb').remove(); }
+    st.textContent = a.kind === 'shoho' ? (a.result || '催事 初訪') : a.result || '結果まだ';
+    if (a.kind === 'shoho') {
+      st.classList.add('shoho'); d.querySelector('.rb').remove();
+      if (later) d.querySelector('b').insertAdjacentHTML('beforeend', '<span class="arb" style="background:#b9770e">あとで入力 ' + later + '</span>');
+      if (!cfg.agent && (!a.result || a.result === '見送り')) { // 初訪のあと（2026-12-25）
+        const w = document.createElement('div');
+        w.className = 'btns sha';
+        w.innerHTML = a.result ? '<button class="no">見送りを戻す</button>' : '<button class="go">商談へ</button><button class="ag">再訪</button><button class="no">見送り</button>';
+        d.appendChild(w);
+        if (!a.result) { w.querySelector('.go').onclick = () => { openForm(a); moveForm(); }; w.querySelector('.ag').onclick = () => openAgain(a); }
+        w.querySelector('.no').onclick = () => { if (confirm(a.customer + (a.result ? ' の見送りを戻しますか？' : ' を見送りにしますか？' + (a.saijiNo ? '\n（催事の一覧は「失注」になります）' : '')))) call('yShoho', [a.id, a.result ? '' : 'no', '', ''], '保存中…'); };
+      }
+    }
     else if (a.result) { st.style.background = COLORS[a.result]; st.style.color = '#fff'; }
     d.querySelector('.ad').textContent = a.address || '住所なし';
     d.querySelector('.who').textContent = (a.product || '商材未定') + ' ／ AP ' + (a.ap || '-') + ' ／ CL ' + (a.cl || '未定');
@@ -950,7 +1001,7 @@
     renderPhotos(); renderAudios();
     document.querySelectorAll('#form .nr').forEach(x => x.classList.toggle('hide', !!a));
     $('delForm').classList.toggle('hide', !a);
-    $('moveForm').classList.toggle('hide', !(a && a.kind === 'shoho' && !/^商談へ/.test(a.result || '')));
+    $('moveForm').classList.toggle('hide', !(a && a.kind === 'shoho' && !a.result));
     $('form').classList.add('open');
   }
 
@@ -1092,7 +1143,7 @@
     $('formTitle').textContent = '商談予定に移す（' + src.customer + '）';
     $('fTimeL').textContent = '時間（枠）';
     $('fStartBox').classList.remove('hide'); $('fAreaBox').classList.remove('hide');
-    $('fArea').value = '';
+    $('fArea').value = '催事';
     fillTimes(); fillStart('');
     $('fPhotos').innerHTML = '<div class="note" style="grid-column:1/-1">写真（' + (src.photos || []).length + '枚）もそのまま移ります</div>';
     $('fAudios').innerHTML = '<div class="note">音声（' + (src.audios || []).length + '件）もそのまま移ります</div>';
@@ -1192,7 +1243,8 @@
     el.add(new Option('選ばない（一覧にいない）', ''));
     list.slice().reverse().forEach(c => el.add(new Option(c.customer + '（' + c.venue + '・' + (c.status || '') + '）', c.no)));
     const same = list.filter(c => sjName(c.customer) === sjName($('sCustomer').value));
-    el.value = list.some(c => c.no === cur) ? cur : same.length === 1 ? same[0].no : '';
+    const lk = editing && editing.saijiNo; // お客様登録から来た予定は、名前が違ってもつながっている
+    el.value = list.some(c => c.no === cur) ? cur : lk && list.some(c => c.no === lk) ? lk : same.length === 1 ? same[0].no : '';
     if (el.value !== cur) pickSaiji(); // 選び直していなければ、手で入れた CC・QP を残す
   }
   function pickSaiji() {
@@ -1304,6 +1356,9 @@
   $('saveForm').onclick = saveForm;
   $('delForm').onclick = delForm;
   $('moveForm').onclick = moveForm;
+  $('agCancel').onclick = () => $('again').classList.remove('open');
+  $('agSave').onclick = saveAgain;
+  $('agDate').onchange = agLoad;
   $('closeRes').onclick = () => $('res').classList.remove('open');
   $('clearRes').onclick = clearRes;
   $('openCdate').onclick = openCdate;
