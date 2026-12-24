@@ -317,6 +317,7 @@
   // 太陽光がある商品だけ初訪、蓄電池単体は初訪なしで商談（2026-12-25）
   const WT = ['10:00', '14:00', '18:00']; // 商談のいつもの時間（電波がないとき用）
   const shodan = () => !!$('product').value && !/太陽光/.test($('product').value);
+  const hold = () => shodan() && side === '片面'; // 蓄電池単体の片面は、まだ商談予定に入れない（2026-12-25）
   const md = (d, t) => d.slice(5).replace('-', '/') + ' ' + t;
   function vTimes(free, list) {
     const cur = $('vtime').value;
@@ -326,11 +327,12 @@
   function vLoad() {
     const d = $('visit').value, p = $('product').value, s = shodan();
     $('vlabel').textContent = p ? (s ? '商談' : '初訪') + 'の日付・時間（決まっていれば）' : '初訪・商談の日付・時間（提案商品を選んでから）';
-    $('visit').disabled = $('vtime').disabled = !p;
-    vTimes(); $('vnote').textContent = !p ? '太陽光がある商品は初訪、蓄電池単体は商談の日程になります' : s ? '蓄電池単体は初訪なし。入れると、商談予定に自動で入ります' : '入れると、商談予定の「催事 初訪」に自動で入ります';
-    if (!d || !p) return;
+    if (hold()) $('visit').value = $('vtime').value = '';
+    $('visit').disabled = $('vtime').disabled = !p || hold();
+    vTimes(); $('vnote').textContent = !p ? '太陽光がある商品は初訪、蓄電池単体は商談の日程になります' : hold() ? '蓄電池単体の片面は、まだ商談予定に入れません（登録だけ）。両面になったら「催事」→「お客様」から入れられます' : s ? '蓄電池単体は初訪なし。入れると、商談予定に自動で入ります' : '入れると、商談予定の「催事 初訪」に自動で入ります';
+    if (!d || !p || hold()) return;
     google.script.run.withSuccessHandler(r => {
-      if ($('visit').value !== d || $('product').value !== p) return;
+      if ($('visit').value !== d || $('product').value !== p || hold()) return;
       if (s) { if (!r.shodan) return; vTimes(null, r.times); $('vnote').textContent = r.over.length ? r.over.join('・') + ' は枠がいっぱいです（選ぶと溢れ枠で入ります）' : 'この日はどの時間も空きがあります'; return; }
       vTimes(r.times);
       $('vnote').textContent = r.n >= r.max ? 'この日の初訪は ' + r.max + ' 件で埋まっています。別の日を選んでください' : 'この日の初訪 ' + r.n + '/' + r.max + '件' + (r.times.length < VT.length ? '（×は商談が満枠で入れられない時間）' : '');
@@ -361,7 +363,7 @@
       product: $('product').value, visit: $('visit').value, vtime: $('vtime').value };
     if (!it.venue || !it.ap || !it.customer || !side) { alert('催事会場・AP・お客様の名前・両面／片面を入れてください'); return; }
     if (!it.visit !== !it.vtime) { alert('日程は日付と時間の両方を選んでください（決まっていなければ両方空のまま）'); return; }
-    if (!confirm(it.customer + '（' + side + '）' + (it.product ? '\n' + it.product : '') + (it.visit ? '\n' + (shodan() ? '商談 ' : '初訪 ') + md(it.visit, it.vtime) : '\n日程はまだ') + '\nこの内容で登録しますか？')) return;
+    if (!confirm(it.customer + '（' + side + '）' + (it.product ? '\n' + it.product : '') + (it.visit ? '\n' + (shodan() ? '商談 ' : '初訪 ') + md(it.visit, it.vtime) : hold() ? '\n片面なので、商談予定にはまだ入りません' : '\n日程はまだ') + '\nこの内容で登録しますか？')) return;
     queue.push(it); saveQueue();
     SELECTS.forEach(id => { if (it[id] && $(id).value === OTHER) { remember(id, it[id]); $(id).value = it[id]; $(id + '-o').style.display = 'none'; } });
     try { KEEP.forEach(id => localStorage.setItem('ap-' + id, $(id).value)); } catch (e) {}
@@ -410,6 +412,7 @@
   function setSide(v) {
     side = v;
     document.querySelectorAll('.sides button').forEach(b => b.classList.toggle('on', b.dataset.side === v));
+    vLoad();
   }
 
   google.script.run.withSuccessHandler(cfg => {

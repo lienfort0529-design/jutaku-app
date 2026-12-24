@@ -383,7 +383,7 @@
       if (l) el.insertAdjacentHTML('beforeend', '<div class="meta"><b>' + (l.kind ? '初訪 ' : '商談 ') + esc(dayText(l.date) + ' ' + l.time) + '</b>' + (l.result ? '（' + esc(l.result) + '）' : '') + '</div>');
       if (D.links && (l ? l.kind && l.result === '見送り' : ['', 'アポ獲得', '図面回収完了'].includes(v[CI.status] || ''))) { // 商談まで進んだ人には出さない
         const b = document.createElement('button');
-        b.className = 'vbtn'; b.textContent = (!v[CI.product] ? '日程' : /太陽光/.test(v[CI.product]) ? '初訪' : '商談') + (l ? 'を入れ直す' : 'を入れる');
+        b.className = 'vbtn'; b.textContent = isKata(c, v[CI.product]) ? '両面になったら商談を入れる' : (!v[CI.product] ? '日程' : /太陽光/.test(v[CI.product]) ? '初訪' : '商談') + (l ? 'を入れ直す' : 'を入れる');
         b.onclick = e => { e.stopPropagation(); openVisit(c); };
         el.appendChild(b);
       }
@@ -410,6 +410,7 @@
   }
 
   // ===== 初訪を入れる =====
+  const isKata = (c, p) => !!p && !/太陽光/.test(p) && (D.sides || {})[c.no] === '片面'; // 蓄電池単体の片面は、まだ商談予定に入れない（2026-12-25）
   const vSho = () => !!$('vProd').value && !/太陽光/.test($('vProd').value); // 蓄電池単体＝商談
   function vTimes(free, list) {
     const cur = $('vTime').value;
@@ -445,9 +446,11 @@
     const c = editing.c, d = $('vDate').value, t = $('vTime').value, p = $('vProd').value, w = vSho() ? '商談' : '初訪';
     if (!p) { alert('提案商品を選んでください'); return; }
     if (!d || !t) { alert('日付と時間を選んでください'); return; }
+    const kata = isKata(c, p);
+    if (kata && !confirm(c.v[CI.customer] + ' は片面アポです。\n両面で会えることになりましたか？（「OK」で商談予定に入れます）')) return;
     setBusy(true, '保存中…');
     google.script.run.withSuccessHandler(r => { $('visit').classList.remove('open'); got(r); $('msg').textContent = w + 'を入れました：' + c.v[CI.customer] + ' ' + dayText(d) + ' ' + t; })
-      .withFailureHandler(e => { setBusy(false); alert(e.message); }).saijiShoho(c.no, c.v[CI.customer], d, t, p);
+      .withFailureHandler(e => { setBusy(false); alert(e.message); }).saijiShoho(c.no, c.v[CI.customer], d, t, p, kata);
   }
 
   // ===== 保存 =====
