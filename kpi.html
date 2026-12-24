@@ -623,18 +623,19 @@
     if (prev) { $('view').insertAdjacentHTML('beforeend', '<div class="note">逆算は今月だけです</div>'); return; }
     if (!D.base) { $('view').insertAdjacentHTML('beforeend', '<div class="note">最新の数字を読み込み中…</div>'); return; }
     const B = D.base, bc = B.closers, bp = B.players;
-    const T = { s: sum(bc, 's'), c: sum(bc, 'c'), k: sum(bp, 'k'), t: sum(bp, 't'), a: sum(bp, 'a') };
+    const won = x => x.cA != null ? x.cA : x.c; // 2026-12-24 契約件数も成約率も取り消し後で（古い数字のときは取り消し前）
+    const T = { s: sum(bc, 's'), c: bc.reduce((t, x) => t + (Number(won(x)) || 0), 0), k: sum(bp, 'k'), t: sum(bp, 't'), a: sum(bp, 'a') };
     const team = { close: rate(T.c, T.s), meet: rate(T.s, T.a), apo: rate(T.a, T.t), face: rate(T.t, T.k) };
     const g = document.createElement('div');
     g.className = 'grid';
     const st = (label, unit, actual, rateLabel, r, isTeam) => ({ label: label, unit: unit, actual: actual, rateLabel: rateLabel, rate: r, team: isTeam });
     const L = { close: '成約率（商談→契約）', meet: '商談化率（アポ→商談）', apo: 'アポ率（対面→アポ）', face: '対面率（叩き→対面）' };
-    const t0 = st('契約', '件', D.team.count); t0.goal = D.team.countGoal;
+    const t0 = st('契約', '件', D.apAll ? sum(D.apAll, 'count') : D.team.count); t0.goal = D.team.countGoal;
     g.appendChild(gyakuCard('team', 'チーム全体', [t0,
       st('商談', '件', sum(D.closers, 's'), L.close, team.close), st('アポ', '件', sum(D.players, 'a'), L.meet, team.meet),
       st('対面', '件', sum(D.players, 't'), L.apo, team.apo), st('叩き', '軒', sum(D.players, 'k'), L.face, team.face)]));
     $('view').appendChild(g);
-    $('view').insertAdjacentHTML('beforeend', '<div class="note">「あと」＝目標までの残りの件数を、' + B.month + '月の率でさかのぼった数。1日あたり＝チームは今日を入れた残り' + daysLeft() + '日、一人ひとりは残りの稼働日数（フル週5日＋月火の祝日・スポット土日＋平日の祝日・インターンは先月の出勤日数から）で割った数。率や目標は下の欄で変えて試せます（保存はされません）</div>');
+    $('view').insertAdjacentHTML('beforeend', '<div class="note">「あと」＝目標までの残りの件数を、' + B.month + '月の率でさかのぼった数。契約の件数と成約率は、キャンセルなどを引いた取り消し後。1日あたり＝チームは今日を入れた残り' + daysLeft() + '日、一人ひとりは残りの稼働日数（フル週5日＋月火の祝日・スポット土日＋平日の祝日・インターンは先月の出勤日数から）で割った数。率や目標は下の欄で変えて試せます（保存はされません）</div>');
     const me = nameSelect('kpiMe', render);
     if (!me) { $('view').insertAdjacentHTML('beforeend', '<div class="note">自分の名前を選ぶと、自分の率での逆算も出ます</div>'); return; }
     const m = document.createElement('div');
@@ -642,7 +643,7 @@
     const own = (v, b) => v == null ? [b, true] : [v, false]; // 自分の先月の数字がなければチームの率
     const c = D.closers.find(x => x.name === me), pc = bc.find(x => x.name === me);
     if (c) {
-      const r = own(pc && rate(pc.c, pc.s), team.close), s0 = st('契約', '件', c.count); s0.goal = c.countGoal;
+      const r = own(pc && rate(won(pc), pc.s), team.close), s0 = st('契約', '件', c.countA != null ? c.countA : c.count); s0.goal = c.countGoal;
       m.appendChild(gyakuCard('c:' + me, me + '（クローザー）', [s0, st('商談', '件', c.s, L.close, r[0], r[1]), st('アポ', '件', null, L.meet, team.meet, true),
         st('対面', '件', null, L.apo, team.apo, true), st('叩き', '軒', null, L.face, team.face, true)], workDays(c.group)));
     }
