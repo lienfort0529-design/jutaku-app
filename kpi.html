@@ -452,17 +452,19 @@
     return n => R[n] || flat[String(n).replace(/\s/g, '')] || (sei[n] && sei[n].size === 1 ? [...sei[n]][0] : '');
   }
   function deptCard() {
-    const dept = deptOf(regions()), agents = new Set(D.apos.filter(x => x.group === '代理店').map(x => x.name)), O = {}, T = { s: 0, c: 0, a: 0 };
-    const add = (name, k, v) => { v = Number(v) || 0; const d = dept(name) || (agents.has(name) ? '代理店' : '未設定'); (O[d] = O[d] || { s: 0, c: 0, a: 0 })[k] += v; T[k] += v; };
-    D.apSales.forEach(x => { add(x.name, 's', x.sales); add(x.name, 'c', x.count); });
+    const dept = deptOf(regions()), agents = new Set(D.apos.filter(x => x.group === '代理店').map(x => x.name)), O = {}, zero = () => ({ s: 0, c: 0, a: 0, s0: 0, c0: 0 }), T = zero();
+    const all = D.apAll || null; // 取り消し前の数字（2026-12-24）。この端末に残っている古い数字には無いので、そのときは取り消し後だけ
+    const add = (name, k, v) => { v = Number(v) || 0; const d = dept(name) || (agents.has(name) ? '代理店' : '未設定'); (O[d] = O[d] || zero())[k] += v; T[k] += v; };
+    (all || D.apSales).forEach(x => { add(x.name, 's', x.sales); add(x.name, 'c', x.count); add(x.name, 's0', x.sales0); add(x.name, 'c0', x.count0); });
     D.apos.forEach(x => { if (x.name) add(x.name, 'a', x.a); });
-    const list = ['関西', '催事', '関東', '九州'].concat(['代理店', '未設定'].filter(d => O[d] && (O[d].s || O[d].c || O[d].a)));
-    const tr = (n, x, cl) => '<tr' + (cl ? ' class="' + cl + '"' : '') + '><td>' + n + '</td><td>' + yen(x.s) + '</td><td>' + x.c + '件</td><td>' + x.a + '件</td></tr>';
-    const c = card(D.month + '月 部署ごと', 'アポを取った人の部署'), ds = (D.team.sales || 0) - T.s, dc = (D.team.count || 0) - T.c;
+    const list = ['関西', '催事', '関東', '九州'].concat(['代理店', '未設定'].filter(d => O[d] && (O[d].s || O[d].c || O[d].a || O[d].c0)));
+    const low = t => all ? '<div class="sub" style="font-weight:400">' + t + '</div>' : ''; // 2段目：取り消し前
+    const tr = (n, x, cl) => '<tr' + (cl ? ' class="' + cl + '"' : '') + '><td>' + n + low('取り消し前') + '</td><td><b>' + yen(x.s) + '</b>' + low(yen(x.s0)) + '</td><td><b>' + x.c + '件</b>' + low(x.c0 + '件') + '</td><td><b>' + x.a + '件</b>' + low('&nbsp;') + '</td></tr>';
+    const c = card(D.month + '月 部署ごと', 'アポを取った人の部署');
     c.style.gridColumn = '1 / -1';
     c.insertAdjacentHTML('beforeend', '<div class="tbl"><table><tr><th>部署</th><th>売上</th><th>件数</th><th>アポ数</th></tr>' +
-      list.map(d => tr(d, O[d] || { s: 0, c: 0, a: 0 })).join('') + tr('合計', T, 'total') + '</table></div>' +
-      (ds || dc ? '<div class="sub" style="margin-top:8px">キャンセル・クーリングオフ・否決は入れていません（上のチーム売上との差 ' + yen(ds) + '・' + dc + '件）</div>' : ''));
+      list.map(d => tr(d, O[d] || zero())).join('') + tr('合計', T, 'total') + '</table></div>' +
+      (all ? '<div class="sub" style="margin-top:8px">太字＝取り消し後、下の段＝取り消し前。取り消し＝キャンセル・クーリングオフ・ローン否決・辞退（' + D.month + '月は ' + (T.c0 - T.c) + '件・' + yen(T.s0 - T.s) + '）</div>' : ''));
     return c;
   }
 
@@ -470,8 +472,8 @@
   function renderRank() {
     const g = document.createElement('div');
     g.className = 'grid';
-    g.appendChild(goalCard(D.month + '月 チーム売上', D.team.sales, D.team.salesGoal, yen)).classList.add('feature');
-    g.appendChild(goalCard(D.month + '月 契約件数', D.team.count, D.team.countGoal, v => v == null ? '-' : v + '件'));
+    g.appendChild(goalCard(D.month + '月 チーム売上', D.team.sales, D.team.salesGoal, yen, '取り消し前')).classList.add('feature');
+    g.appendChild(goalCard(D.month + '月 契約件数', D.team.count, D.team.countGoal, v => v == null ? '-' : v + '件', '取り消し前'));
     g.appendChild(deptCard());
     if (!D.prev) {
       const t = D.todayPlayers.slice().sort((a, b) => b.a - a.a || b.k - a.k)[0], c = card('今日のMVP', 'アポが一番多い人');
