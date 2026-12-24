@@ -457,7 +457,8 @@
     <label>フリガナ</label><input id="sKana" placeholder="例：ヤマダタロウ">
     <label>住所</label><input id="sAddress">
     <label>契約場所</label><select id="sPlace"></select>
-    <div id="sSaijiBox" class="hide"><label>キャッチャー（CC）</label><input id="sCc" list="sCcNames" placeholder="名前">
+    <div id="sSaijiBox" class="hide"><label>催事のお客様（選ぶと、催事の一覧も「成約」になります）</label><select id="sSaijiCust"></select>
+      <label>キャッチャー（CC）</label><input id="sCc" list="sCcNames" placeholder="名前">
       <label>アンケート係（QP）</label><input id="sQp" list="sCcNames" placeholder="名前"><datalist id="sCcNames"></datalist></div>
     <label>チーム</label><select id="sTeam"></select>
     <label>アポインター</label><select id="sAp"></select>
@@ -1166,7 +1167,7 @@
     $('sDate').value = a.date; $('sCustomer').value = a.customer;
     $('sPlace').selectedIndex = 0; $('sTeam').selectedIndex = 0; $('sPayment').selectedIndex = 0;
     $('sPrice').value = ''; $('sNote').value = ''; $('sKana').value = ''; $('sMode').value = ''; $('sAddress').value = a.address || '';
-    $('sCc').value = ''; $('sQp').value = '';
+    $('sCc').value = ''; $('sQp').value = ''; $('sSaijiCust').value = '';
     if (a.area === '催事' && [...$('sPlace').options].some(o => o.value === '催事')) $('sPlace').value = '催事'; // 催事の枠の予定は契約場所も催事に
     sSaiji();
     setAp('sAp', 'sApOther', a.ap);
@@ -1178,14 +1179,37 @@
     const on = $('sPlace').value === '催事';
     $('sSaijiBox').classList.toggle('hide', !on);
     if (on) $('sCcNames').innerHTML = [...$('sAp').options].map(o => o.value).filter(v => v && !/その他/.test(v)).map(n => '<option value="' + n.replace(/"/g, '&quot;') + '">').join('');
+    if (!on) return;
+    fillSaiji();
+    google.script.run.withSuccessHandler(l => { SJC = l || []; fillSaiji(); }).withFailureHandler(() => {}).saijiList();
+  }
+  // 催事のお客様（2026-12-24。クローザー入力をやめたのでここで選ぶ）。まだ終わっていない人だけ。予定と同じ名前が1人だけなら先に選んでおく
+  let SJC = [];
+  const sjName = s => String(s || '').replace(/\s|様$/g, '');
+  function fillSaiji() {
+    const el = $('sSaijiCust'), cur = el.value, list = SJC.filter(c => !['成約', '工事完了', '連系完了', '失注'].includes(c.status));
+    el.innerHTML = '';
+    el.add(new Option('選ばない（一覧にいない）', ''));
+    list.slice().reverse().forEach(c => el.add(new Option(c.customer + '（' + c.venue + '・' + (c.status || '') + '）', c.no)));
+    const same = list.filter(c => sjName(c.customer) === sjName($('sCustomer').value));
+    el.value = list.some(c => c.no === cur) ? cur : same.length === 1 ? same[0].no : '';
+    if (el.value !== cur) pickSaiji(); // 選び直していなければ、手で入れた CC・QP を残す
+  }
+  function pickSaiji() {
+    const c = SJC.find(x => x.no === $('sSaijiCust').value);
+    if (!c) return;
+    if (c.cc) $('sCc').value = c.cc;
+    if (c.qp) $('sQp').value = c.qp; // 会場で入れた CC・QP
   }
   function sendSale() {
     const sale = { date: $('sDate').value, customer: $('sCustomer').value.trim(), place: $('sPlace').value, team: $('sTeam').value,
+      saijiNo: $('sPlace').value === '催事' ? $('sSaijiCust').value : '',
       cc: $('sPlace').value === '催事' ? $('sCc').value.trim() : '', qp: $('sPlace').value === '催事' ? $('sQp').value.trim() : '',
       appointer: getAp('sAp', 'sApOther'), price: $('sPrice').value, payment: $('sPayment').value, product: checked('sProduct'), note: $('sNote').value.trim(),
       kana: $('sKana').value.trim(), address: $('sAddress').value.trim(), mode: $('sMode').value.trim() };
     if (!sale.date || !sale.customer || !sale.appointer || !(Number(sale.price) > 0) || !sale.product) { alert('契約日・お客様名・アポインター・販売価格・販売商品を入れてください'); return; }
     if (!sale.kana || !sale.address || !sale.mode) { alert('フリガナ・住所・設置時のモードを入れてください'); return; }
+    if (sale.place === '催事' && !sale.saijiNo && !confirm('催事のお客様が選ばれていません。催事の一覧は「成約」に変わりません。このまま記録しますか？')) return;
     if (sale.place === '催事' && (!sale.cc || !sale.qp) && !confirm('キャッチャー（CC）かアンケート係（QP）が空です。このまま記録しますか？')) return;
     if (Number(sale.price) >= 10000000 && !confirm('販売価格が ' + Number(sale.price).toLocaleString() + '円 とかなり大きいですが、合っていますか？')) return;
     if (!confirm(sale.customer + '\n' + Number(sale.price).toLocaleString() + '円\nこの内容で記録しますか？')) return;
@@ -1287,6 +1311,7 @@
   $('cdSave').onclick = saveCdate;
   $('cancelSale').onclick = () => $('sale').classList.remove('open');
   $('sendSale').onclick = sendSale;
+  $('sSaijiCust').onchange = pickSaiji;
   $('sPlace').onchange = sSaiji;
   $('closeDay').onclick = () => $('day').classList.remove('open');
   $('saveTimes').onclick = saveTimes;
