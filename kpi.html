@@ -459,12 +459,12 @@
     D.apos.forEach(x => { if (x.name) add(x.name, 'a', x.a); });
     const list = ['関西', '催事', '関東', '九州'].concat(['代理店', '未設定'].filter(d => O[d] && (O[d].s || O[d].c || O[d].a || O[d].c0)));
     const low = t => all ? '<div class="sub" style="font-weight:400">' + t + '</div>' : ''; // 2段目：取り消し前
-    const tr = (n, x, cl) => '<tr' + (cl ? ' class="' + cl + '"' : '') + '><td>' + n + low('取り消し前') + '</td><td><b>' + yen(x.s) + '</b>' + low(yen(x.s0)) + '</td><td><b>' + x.c + '件</b>' + low(x.c0 + '件') + '</td><td><b>' + x.a + '件</b>' + low('&nbsp;') + '</td></tr>';
+    const tr = (n, x, cl) => '<tr' + (cl ? ' class="' + cl + '"' : '') + '><td>' + n + low('取消前') + '</td><td><b>' + yen(x.s) + '</b>' + low(yen(x.s0)) + '</td><td><b>' + x.c + '件</b>' + low(x.c0 + '件') + '</td><td><b>' + x.a + '件</b>' + low('&nbsp;') + '</td></tr>';
     const c = card(D.month + '月 部署ごと', 'アポを取った人の部署');
     c.style.gridColumn = '1 / -1';
     c.insertAdjacentHTML('beforeend', '<div class="tbl"><table><tr><th>部署</th><th>売上</th><th>件数</th><th>アポ数</th></tr>' +
       list.map(d => tr(d, O[d] || zero())).join('') + tr('合計', T, 'total') + '</table></div>' +
-      (all ? '<div class="sub" style="margin-top:8px">太字＝取り消し後、下の段＝取り消し前。取り消し＝キャンセル・クーリングオフ・ローン否決・辞退（' + D.month + '月は ' + (T.c0 - T.c) + '件・' + yen(T.s0 - T.s) + '）</div>' : ''));
+      (all ? '<div class="sub" style="margin-top:8px">太字＝取り消し後、下の段＝取消前。取り消し＝キャンセル・クーリングオフ・ローン否決・辞退（' + D.month + '月は ' + (T.c0 - T.c) + '件・' + yen(T.s0 - T.s) + '）</div>' : ''));
     return c;
   }
 
