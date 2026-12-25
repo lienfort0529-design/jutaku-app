@@ -317,6 +317,7 @@
 <style>
   .yf { display: grid; gap: 10px; margin-top: 14px; } .yf label { font-size: 13px; color: var(--sub); }
   .yf input { display: block; width: 100%; margin-top: 4px; padding: 12px; font-size: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); }
+  .yf .sub:empty { display: none; } .yk { padding: 12px; border-radius: 12px; background: var(--bg, #f3f5f9); } .yk b { font-size: 13px; } .yf label:not(:first-child) { padding-top: 10px; border-top: 1px solid var(--line); }
   .yf button { padding: 13px; border: 0; border-radius: 12px; background: #2a56a8; color: #fff; font-size: 16px; font-weight: 700; } .yf button:disabled { opacity: .5; }
 </style>
 <link rel="stylesheet" href="app.css">
@@ -995,35 +996,51 @@
     $('view').appendChild(g);
   }
 
-  // ===== 年間目標（2026-12-24）：1〜12月の売上の目標。見るのは全員、入れるのは管理者。ホームの見出しの右に「あと」が出る =====
-  let YR = null;
+  // ===== 目標（年間 2026-12-24、決算・半期 2026-12-25）：見るのは全員、入れるのは管理者。ホームの見出しに「あと」が出る =====
+  let GL = null;
+  const typed = () => [...document.querySelectorAll('.yf input[data-k]')].some(x => x.value !== x.dataset.old);
   function loadYear() {
-    try { YR = (JSON.parse(store('homeCache') || 'null') || {}).year || null; } catch (e) {}
+    try { GL = (JSON.parse(store('homeCache') || 'null') || {}).goals || null; } catch (e) {}
     render();
-    google.script.run.withSuccessHandler(r => { store('homeCache', JSON.stringify(r)); YR = r.year; const x = $('yGoal'); if (view === 'year' && !(x && x.value !== x.dataset.old)) render(); })
-      .withFailureHandler(e => { $('msg').textContent = 'エラー: ' + e.message; }).homeData();
+    google.script.run.withSuccessHandler(r => {
+      store('homeCache', JSON.stringify(r)); GL = r.goals || null;
+      if (view === 'year' && !typed()) { if (GL) render(); else $('view').innerHTML = '<div class="note">目標の数字を読めませんでした。少し待って開き直してください</div>'; }
+    }).withFailureHandler(e => { $('msg').textContent = 'エラー: ' + e.message; }).homeData();
   }
-  const okuman = v => (v >= 1e8 ? Math.floor(v / 1e8).toLocaleString() + '億' : '') + (Math.floor(v % 1e8 / 1e4) ? Math.floor(v % 1e8 / 1e4).toLocaleString() + '万' : '') + (v % 1e4 ? v % 1e4 : '') + '円';
-  function renderYear() {
-    if (!YR) { $('view').innerHTML = '<div class="note">読み込み中…</div>'; return; }
-    const c = card(YR.y + '年の年間目標', '1月〜12月の売上'), now = YR.goal || '';
-    c.insertAdjacentHTML('beforeend', '<div class="big">' + (YR.goal ? okuman(YR.goal) : 'まだ入っていません') + '</div><div class="sub">今の売上 ' + yen(YR.sales) + '（' + (YR.from < YR.to ? YR.from + '〜' : '') + YR.to + '月・取り消し後）' +
-      (YR.goal ? '<br>' + (YR.goal > YR.sales ? 'あと ' + yen(YR.goal - YR.sales) : '達成！') + '（' + pct(Math.floor(YR.sales / YR.goal * 1000) / 1000) + '）' + (YR.need ? '<br>1か月に必要な売上 ' + yen(YR.need) + '（' + (YR.months > 1 ? '今月から12月までの' + YR.months + 'か月で割った額' : '残りは今月だけ') + '）' : '') : '') + '</div>' +
-      '<div class="yf"><label>目標（円）<input id="yGoal" inputmode="numeric" data-old="' + now + '" value="' + now + '" placeholder="例：1200000000"></label><div class="sub" id="yRead"></div>' +
-      (store('jAdmin') ? '' : '<label>管理者の合言葉<input id="yPass" type="password"></label>') + '<button id="yGo">保存</button></div>');
-    $('view').appendChild(c);
-    const n = () => { const s = $('yGoal').value.normalize('NFKC').replace(/[,\s円¥]/g, ''); return s === '' ? 0 : /^\d+$/.test(s) ? Number(s) : NaN; };
-    const read = () => { const v = n(); $('yRead').textContent = isNaN(v) ? '数字だけで入れてください' : v ? '＝ ' + okuman(v) : '空のまま保存すると、ホームの表示が消えます'; };
-    $('yGoal').oninput = read; read();
-    $('yGo').onclick = () => {
-      const v = n(), pass = store('jAdmin') || $('yPass').value.trim();
-      if (isNaN(v)) { $('msg').textContent = '目標は数字だけで入れてください'; return; }
+  const okuman = v => (v >= 1e8 ? Math.floor(v / 1e8).toLocaleString() + '億' : '') + (Math.floor(v % 1e8 / 1e4) ? Math.floor(v % 1e8 / 1e4).toLocaleString() + '万' : '') + (v % 1e4 || !v ? v % 1e4 : '') + '円';
+  const yNum = x => { const s = x.value.normalize('NFKC').replace(/[,\s円¥]/g, ''); return s === '' ? '' : /^\d+$/.test(s) ? Number(s) : NaN; };
+  // 1つの目標の今：売上・達成率・あと・1か月に必要
+  const termNow = t => t.state === 'before' ? 'まだ始まっていません' : (t.state === 'done' ? '結果 ' : '今の売上 ') + yen(t.sales) + (t.goal ? '（' + pct(Math.floor(t.sales / t.goal * 1000) / 1000) + '）<br>' + (t.goal > t.sales ? (t.state === 'done' ? '目標まで ' + yen(t.goal - t.sales) + ' 足りませんでした' : 'あと ' + yen(t.goal - t.sales)) : '達成！') + (t.need && t.goal > t.sales ? '・1か月に ' + yen(t.need) + ' 必要（残り' + t.months + 'か月）' : '') : '') +
+    (t.miss.length ? '<br>' + (t.miss.length > 1 ? t.miss[0] + '〜' + t.miss[t.miss.length - 1] : t.miss[0]) + '月は売上のデータがないので入っていません' : '');
+  // 金額の欄と保存ボタン。変えた欄だけ送る
+  function goalForm(c, rows) {
+    c.insertAdjacentHTML('beforeend', '<div class="yf">' + rows.map(r => '<label>' + r.label + '<input inputmode="numeric" data-k="' + r.k + '" data-old="' + r.v + '" value="' + r.v + '" placeholder="' + (r.ph || '') + '"></label><div class="sub yr"></div>' + (r.sub ? '<div class="sub">' + r.sub + '</div>' : '')).join('') +
+      '<label class="yp' + (store('jAdmin') ? ' hide' : '') + '">管理者の合言葉<input type="password"></label><button>保存</button></div>');
+    const f = c.querySelector('.yf'), X = [...f.querySelectorAll('input[data-k]')], P = f.querySelector('.yp input'), go = f.querySelector('button');
+    X.forEach(x => { const read = () => { const v = yNum(x); x.parentNode.nextElementSibling.textContent = Number.isNaN(v) ? '数字だけで入れてください' : v === '' ? '' : '＝ ' + okuman(v); }; x.oninput = read; read(); });
+    go.onclick = () => {
+      const ch = X.filter(x => x.value !== x.dataset.old), set = {}, pass = store('jAdmin') || P.value.trim();
+      if (!ch.length) { $('msg').textContent = '変えたところがありません'; return; }
+      if (ch.some(x => Number.isNaN(yNum(x)))) { $('msg').textContent = '金額は数字だけで入れてください'; return; }
       if (!pass) { $('msg').textContent = '管理者の合言葉を入れてください'; return; }
-      $('yGo').disabled = true; $('msg').textContent = '保存中…';
-      google.script.run.withSuccessHandler(r => { store('jAdmin', pass); store('homeCache', JSON.stringify(r)); YR = r.year; render(); $('msg').textContent = '保存しました。ホームに出ます'; })
-        .withFailureHandler(e => { if (/管理者だけ/.test(e.message)) { store('jAdmin', null); render(); $('yGoal').value = v || ''; read(); $('msg').textContent = '管理者の合言葉が違います'; } else { $('yGo').disabled = false; $('msg').textContent = 'エラー: ' + e.message; } })
-        .yearGoalSave(pass, YR.y, v);
+      ch.forEach(x => set[x.dataset.k] = yNum(x));
+      go.disabled = true; $('msg').textContent = '保存中…';
+      google.script.run.withSuccessHandler(r => { store('jAdmin', pass); store('homeCache', JSON.stringify(r)); GL = r.goals; if (view === 'year') render(); $('msg').textContent = '保存しました。ホームに出ます'; })
+        .withFailureHandler(e => { go.disabled = false; if (/管理者だけ/.test(e.message)) { store('jAdmin', null); document.querySelectorAll('.yp').forEach(l => l.classList.remove('hide')); $('msg').textContent = '管理者の合言葉が違います'; } else $('msg').textContent = 'エラー: ' + e.message; })
+        .goalSave(pass, set);
     };
+  }
+  function renderYear() {
+    if (!GL) { $('view').innerHTML = '<div class="note">読み込み中…</div>'; return; }
+    const [Y, F] = GL.terms, H = GL.halves, c = card('目標', '売上・取り消し後'), row = (k, label, t) => ({ k: k, label: label + '（' + t.range + '）', v: t.goal || '', sub: termNow(t), ph: '例：1200000000' });
+    goalForm(c, [row('year:' + Y.y, '年間目標', Y), row('half:' + GL.fy + ':1', '上期目標', H[0]), row('half:' + GL.fy + ':2', '下期目標', H[1])]);
+    c.querySelector('.yf').lastElementChild.previousElementSibling.insertAdjacentHTML('beforebegin', '<div class="yk"><b>決算目標（' + F.range + '）</b><div class="sub">' + (F.goal ? '上期＋下期で ' + okuman(F.goal) + '<br>' : '上期と下期の両方を入れると、足した額が決算の目標になります<br>') + termNow(F) + '</div></div>');
+    $('view').appendChild(c);
+    const M = GL.months.filter(m => !m.sheet);
+    if (!M.length) return;
+    const d = card('売上シートがない月の売上', '取り消し後の合計'); d.style.marginTop = '14px';
+    goalForm(d, M.map(m => ({ k: 'month:' + m.k, label: m.k.replace(/-0?/, '年') + '月', v: m.s == null ? '' : m.s, ph: '空のままなら数えません' })));
+    $('view').appendChild(d);
   }
 
   // ===== 管理者 =====
@@ -1069,7 +1086,7 @@
     $('mon').classList.add('hide');
     renderAdmin = () => { $('adminBox').innerHTML = ''; };
     if (MODE === 'settings') {
-      t.innerHTML = '<button data-v="input">入力</button><button data-v="member">メンバー</button><button data-v="year">年間目標</button><a class="tablink" href="agents.html">代理店 ›</a>';
+      t.innerHTML = '<button data-v="input">入力</button><button data-v="member">メンバー</button><button data-v="year">目標</button><a class="tablink" href="agents.html">代理店 ›</a>';
       view = store('setView') === 'member' ? 'member' : 'input';
       t.querySelectorAll('button').forEach(b => b.onclick = () => { view = b.dataset.v; if (view === 'year') { $('msg').textContent = ''; loadYear(); return; } store('setView', view); if (view === 'input' ? I : MB) render(); else modeLoad(); });
     } else { view = MODE; t.classList.add('hide'); }

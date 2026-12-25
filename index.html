@@ -34,6 +34,8 @@
   .year p { margin: 6px 0 0 !important; font-family: Inter, "Hiragino Sans", sans-serif !important; font-size: 12px !important; font-weight: 700; letter-spacing: 0 !important; color: #fff !important; }
   .year div { display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-family: Inter, sans-serif; font-size: 12px; font-weight: 700; color: #c9d8f7; }
   .year div span { width: 84px; height: 5px; border-radius: 99px; background: rgba(255,255,255,.18); overflow: hidden; }
+  .gts { display: inline-flex; gap: 2px; padding: 2px; border-radius: 99px; background: rgba(255,255,255,.12); } .year .gts { margin: 10px 0 8px; }
+  .gts button { min-height: 32px; padding: 0 11px; border: 0; border-radius: 99px; background: none; color: #c9d8f7; font: 700 12px/1 "Hiragino Sans", sans-serif; white-space: nowrap; cursor: pointer; } .gts button[aria-pressed=true] { background: #fff; color: #14264a; }
   .year div span u { display: block; height: 100%; border-radius: 99px; background: #6f95e8; }
   .goals { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin-top: 16px; }
   .goals:empty { display: none; }
@@ -123,7 +125,9 @@
     .rkr { grid-template-columns: 24px minmax(0, 1fr) auto; padding: 4px 0; } .rkr span { font-weight: 700; } .rkr em { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 12px; font-weight: 700; font-style: normal; color: var(--sub); }
     .rkr.m1 em { background: #e9c46a; color: #18202e; } .rkr.m2 em { background: #cfd5de; color: #18202e; } .rkr.m3 em { background: #dcae86; color: #18202e; }
   }
-  @media (min-width: 1024px) and (max-width: 1240px) { .pcHead span, .fl5 u, #pcFlow h2 small { display: none; } .pcb { padding-left: 14px; padding-right: 14px; } .fl5 div { grid-template-columns: 34px minmax(0, 1fr) 100px; } .kv b { font-size: 21px; } .kv span { font-size: 14px; } .kn { font-size: 11px; letter-spacing: -.04em; white-space: nowrap; } #pcRank h2 small { display: none; } .dp { padding: 0 12px; } .dp .n { gap: 10px; } .dp .n b { font-size: 16px; } .ap { grid-template-columns: 46px minmax(0, 1fr) auto; gap: 0 8px; } .kv span { font-size: 15px; } #pcYear:not(:empty) { gap: 8px; font-size: 12px; } }
+  @media (min-width: 1024px) and (max-width: 1430px) { .htop:has(#pcYear .gts) .pcHead span { display: none; } }
+  @media (min-width: 1024px) and (max-width: 1130px) { #pcYear .pn { display: none; } }
+  @media (min-width: 1024px) and (max-width: 1240px) { .gts + .pa, .pcHead span, .fl5 u, #pcFlow h2 small { display: none; } .pcb { padding-left: 14px; padding-right: 14px; } .fl5 div { grid-template-columns: 34px minmax(0, 1fr) 100px; } .kv b { font-size: 21px; } .kv span { font-size: 14px; } .kn { font-size: 11px; letter-spacing: -.04em; white-space: nowrap; } #pcRank h2 small { display: none; } .dp { padding: 0 12px; } .dp .n { gap: 10px; } .dp .n b { font-size: 16px; } .ap { grid-template-columns: 46px minmax(0, 1fr) auto; gap: 0 8px; } .kv span { font-size: 15px; } #pcYear:not(:empty) { gap: 8px; font-size: 12px; } }
   @media (min-width: 1024px) and (max-height: 860px) { body.lf-side.pg-index { --hh: 58px; --g: 10px; } #pc { padding-bottom: 12px; } .pcb { padding-top: 11px; padding-bottom: 11px; } .pcb h2 { margin-bottom: 6px; } .kv { margin-bottom: 6px; } .kb { margin-bottom: 6px; } .ap { padding: 4px 0; } .rkr { padding: 2px 0; } .td3 div { padding: 4px 10px; } #pcRank { gap: 6px; } .rkb + .rkb { padding-top: 6px; } }
 </style>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800&family=Oswald:wght@400;500&family=Shippori+Mincho+B1:wght@700&display=swap" rel="stylesheet">
@@ -412,18 +416,29 @@
         (goal ? '<div class="gb"><i class="' + done + '" style="width:' + Math.min(100, Math.max(0, p * 100)) + '%"></i></div>' : '') +
         '<small>' + (goal ? '目標 ' + fmt(goal) + unit + (done ? '（達成！）' : '（あと ' + fmt(left) + unit + '）') : '目標なし') + saiji + bf + '</small></div>';
     }
-    // 見出しの右の「年間目標まで あと」（2026-12-24）。1〜12月・取り消し後。目標（設定 → 年間目標）が無い間は出さない
-    function drawYear(y) {
-      var el = document.getElementById('year');
+    // 見出しの右の「目標まで あと」（年間 2026-12-24、決算・半期 2026-12-25）。取り消し後。目標（設定 → 目標）を入れたものだけ、押して切り替える
+    var LASTD = null;
+    function goalTerm(d) { // 選んでいる目標と、切り替えのボタン。1つも無いときは年間（目標なし）
+      var l = (d.goals ? d.goals.terms : d.year ? [Object.assign({ k: 'year', name: '年間', title: d.year.y + '年 年間目標' }, d.year)] : []), ok = l.filter(function (t) { return t.goal; }), k = store('goalTerm');
+      var t = ok.filter(function (x) { return x.k === k; })[0] || ok[0] || l[0];
+      return { t: t, tabs: ok.length > 1 ? '<span class="gts">' + ok.map(function (x) { return '<button type="button" data-term="' + x.k + '" aria-pressed="' + (x === t) + '">' + x.name + '</button>'; }).join('') + '</span>' : '' };
+    }
+    document.querySelector('.htop').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-term]');
+      if (b && LASTD) { store('goalTerm', b.dataset.term); drawYear(LASTD); drawPcYear(LASTD); }
+    });
+    function drawYear(d) {
+      LASTD = d;
+      var el = document.getElementById('year'), G = goalTerm(d), y = G.t;
       if (!y || !y.goal) { el.innerHTML = ''; return; }
       var left = y.goal - y.sales, p = y.sales / y.goal;
       var oku = function (v, a, b) { return v >= 1e8 ? (Math.ceil(v / 1e6) / 100).toFixed(2) + a + '億円' + b : num(Math.ceil(v / 1e4)) + a + '万円' + b; }, big = oku(left, '<i>', '</i>');
-      el.innerHTML = '<small>' + y.y + '年 年間目標まで</small><b>' + (left <= 0 ? '達成！' : '<em>あと</em>' + big) + '</b><div><span><u style="width:' + Math.min(100, Math.max(0, p * 100)) + '%"></u></span>' + (Math.floor(p * 1000) / 10) + '%</div>' +
-        (left > 0 && y.need ? '<p>' + (y.months > 1 ? '毎月 ' : '今月 ') + oku(y.need, '', '') + ' 必要</p>' : ''); // 今月から12月までで割った額（月の間は動かない）
+      el.innerHTML = G.tabs + '<small>' + y.title + 'まで' + (y.k === 'year' ? '' : '（' + y.range.replace(/^\d+年/, '') + '）') + '</small><b>' + (left <= 0 ? '達成！' : '<em>あと</em>' + big) + '</b><div><span><u style="width:' + Math.min(100, Math.max(0, p * 100)) + '%"></u></span>' + (Math.floor(p * 1000) / 10) + '%</div>' +
+        (left > 0 && y.need ? '<p>' + (y.months > 1 ? '毎月 ' : '今月 ') + oku(y.need, '', '') + ' 必要</p>' : ''); // 今月から終わりの月までで割った額（月の間は動かない）
     }
     function draw(d) {
       if (!d || !d.team) return;
-      drawYear(d.year);
+      drawYear(d);
       var T = d.team, me = store('kpiMe') || '';
       var h = '<div class="gbox"><div class="gh"><b>' + d.month + '月 チーム</b><span>TEAM</span></div>' +
         line('売上', T.sales, T.salesGoal, yen, '', 0, T.sales0) + line('件数', T.count, T.countGoal, num, '件', 0, T.count0) + line('アポ', T.apo, T.apoGoal, num, '件', T.apoSaiji) + '</div>';
@@ -448,9 +463,12 @@
       card('pcApo', 'アポ数', T.apo, T.apoGoal, num, '件', T.apoSaiji ? 'うち催事 ' + T.apoSaiji + '件' : '');
       $('pcRank').innerHTML = rank('アポ数', d.month + '月', d.apos.map(function (x) { return [x.name, Number(x.a) || 0]; }), function (v) { return num(v) + '件'; }) +
         rank('クローザー売上', '取り消し後', d.closers.map(function (x) { return [x.name, Number(x.sales) || 0]; }), yen);
-      var y = d.year, oku = function (v) { return v >= 1e8 ? Math.floor(v / 1e6) / 100 + '億円' : num(Math.floor(v / 1e4)) + '万円'; };
-      $('pcYear').innerHTML = y && y.sales ? '<span>' + y.y + '年の売上' + (y.from > 1 ? '（' + y.from + '〜' + y.to + '月）' : '') + '</span><b>' + oku(y.sales) + '</b>' +
-        (y.goal ? '<span>目標 ' + oku(y.goal) + 'の ' + (Math.floor(y.sales / y.goal * 1000) / 10) + '%' + (y.sales < y.goal && y.need ? '・' + (y.months > 1 ? '毎月' : '今月') + ' ' + oku(Math.ceil(y.need / 1e6) * 1e6) + ' 必要' : '') + '</span>' : '') : '';
+      drawPcYear(d);
+    }
+    function drawPcYear(d) {
+      var G = goalTerm(d), y = G.t, oku = function (v) { return v >= 1e8 ? Math.floor(v / 1e6) / 100 + '億円' : num(Math.floor(v / 1e4)) + '万円'; };
+      $('pcYear').innerHTML = y && (y.sales || y.goal) ? G.tabs + '<span class="pa">' + (y.k === 'year' ? y.y + '年' : y.title.replace('目標', '')) + 'の売上' + (y.k !== 'year' || y.from > 1 ? '（' + (y.from && y.from !== y.to ? y.from + '〜' : '') + (y.to || d.month) + '月）' : '') + '</span><b>' + oku(y.sales) + '</b>' +
+        (y.goal ? '<span>目標 ' + oku(y.goal) + 'の ' + (Math.floor(y.sales / y.goal * 1000) / 10) + '%' + (y.sales < y.goal && y.need ? '<span class="pn">・' + (y.months > 1 ? '毎月' : '今月') + ' ' + oku(Math.ceil(y.need / 1e6) * 1e6) + ' 必要</span>' : '') + '</span>' : '') : '';
     }
     function rank(title, sub, list, fmt) { // KPIと同じ並べ方。上から3人（縦に長い画面は5人）
       var no = 0, last = null;
