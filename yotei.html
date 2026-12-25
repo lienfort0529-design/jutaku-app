@@ -513,6 +513,8 @@
 
   let moveFrom = ''; // 初訪から商談予定に移すときの、元の初訪の ID
   // 代理店（dairiten.html の中・2026-12-16）：cfg.agent = { company, names }。直せるのは自社の人がアポインターの商談予定だけ
+  // 前に覚えた全員分の予定が代理店のスマホに残っているので、1回だけ消す（2026-12-25）
+  try { if (/[?&]agent=1/.test(location.search) && !localStorage.getItem('yHide1225')) { Object.keys(localStorage).filter(k => k.startsWith('jc:yData')).forEach(k => localStorage.removeItem(k)); localStorage.setItem('yHide1225', '1'); } } catch (e) {}
   const mine = a => !cfg.agent || (a.kind !== 'shoho' && String(a.ap || '').indexOf(cfg.agent.company + ' ') === 0);
   let cfg = null, data = { days: {}, appts: [], shoho: [] }, view = 'grid', kind = '', formKind = '', start = '', listDay = '', month = '', editing = null, current = null;
 
@@ -671,7 +673,7 @@
     const band = a => a.result === '成約' ? 'won' : pcState(a) === 'ng' ? 'ng' : pcState(a) === 'done' ? 'ok' : '';
     const ORD = { won: 0, ok: 1, '': 2, ng: 3 };
     const sum = { ng: 0, ok: 0, won: 0 };
-    data.appts.filter(a => inReg(a) && parse(a.date).getMonth() === d0.getMonth() && parse(a.date).getFullYear() === d0.getFullYear()).forEach(a => {
+    data.appts.filter(a => !a.hidden && inReg(a) && parse(a.date).getMonth() === d0.getMonth() && parse(a.date).getFullYear() === d0.getFullYear()).forEach(a => {
       const st = pcState(a);
       if (st === 'ng') sum.ng++; else if (st === 'done') sum.ok++; // KPIの前確突破と同じ数え方
       if (a.result === '成約') sum.won++;
@@ -687,12 +689,12 @@
         const e = document.createElement('div');
         e.className = 'e' + (a.kind === 'shoho' ? ' sh' : '');
         e.innerHTML = '<i>●</i><b></b>';
-        e.querySelector('i').style.color = PC[pcState(a)];
+        e.querySelector('i').style.color = a.hidden ? '#9aa3b2' : PC[pcState(a)];
         e.querySelector('b').textContent = startOf(a).replace(/^0?(\d+):00$/, '$1') + (a.kind === 'shoho' ? '初' : '');
         if (rankOf(a) === 'ok') { e.classList.add('rk'); e.insertAdjacentHTML('beforeend', '<i class="star">★</i>'); }
         e.append(String(a.customer).replace(/\s*様$/, '')); // 狭いので「様」は省く
         if (a.result && a.result !== '成約') e.style.color = COLORS[a.result]; // 結果が入ったら結果の色
-        const bd = band(a);
+        const bd = a.hidden ? '' : band(a);
         if (bd) e.classList.add({ ng: 'bNg', ok: 'bOk', won: 'bWon' }[bd]);
         if (bd === 'won') e.querySelector('b').insertAdjacentHTML('beforebegin', '<i class="wonM">成</i>');
         td.appendChild(e);
@@ -751,6 +753,13 @@
   function card(a, withDate) {
     const d = document.createElement('div');
     d.className = 'card';
+    if (a.hidden) { // 代理店：自社以外は 日時・枠・担当 だけ（2026-12-25）
+      d.innerHTML = '<div class="top"><b></b></div><small class="who"></small>';
+      d.querySelector('b').textContent = (withDate ? label(a.date) + ' ' : '') + timeText(a) + '　' + a.customer;
+      d.querySelector('b').insertAdjacentHTML('beforeend', a.kind === 'shoho' ? '<span class="arb osaka">初訪</span>' : (a.area ? '<span class="arb ' + grp(a) + '">' + esc(a.area) + '</span>' : '') + (isOver(a) ? '<span class="arb ov">溢れ</span>' : '') + (pcState(a) === 'ng' ? '<span class="arb" style="background:#8a93a3">枠は空き</span>' : ''));
+      d.querySelector('.who').textContent = 'AP ' + (a.ap || '-') + ' ／ CL ' + (a.cl || '未定');
+      return d;
+    }
     d.innerHTML = '<div class="top"><b></b><span class="st"></span></div><small class="ad"></small><small class="who"></small><small class="memo"></small>' +
       '<div class="btns"><a class="map" target="_blank">地図</a><button class="rb">結果</button><button class="eb">編集</button></div>';
     d.querySelector('b').textContent = (withDate ? label(a.date) + ' ' : '') + timeText(a) + '　' + a.customer;
