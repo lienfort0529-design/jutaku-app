@@ -1040,7 +1040,7 @@
     $('names').innerHTML = (AGENT && !names.length ? '<div class="sub">名前がまだありません。Lien Fort に名前を足してもらってください</div>' : btns(names)) +
       (kyushu.length ? head('九州支社') + btns(kyushu) : '') + groups.map(g => head(g.label) + btns(g.names)).join('');
     $('names').querySelectorAll('button').forEach(b => b.onclick = () => setMe(b.textContent));
-    $('nameIn').value = '';
+    if ($('nameIn')) $('nameIn').value = ''; // 代理店用にはこの欄がない
     $('who').classList.add('open');
   }
   function setMe(n) {
