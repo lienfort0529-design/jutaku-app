@@ -103,6 +103,8 @@
   .state { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #4b5567; margin: 0 2px 8px; }
   .state i { width: 10px; height: 10px; border-radius: 50%; background: #b8bcc2; flex: none; }
   .state.on i { background: #27ae60; box-shadow: 0 0 0 4px rgba(39,174,96,.2); }
+  .state.warn { background: #fdecea; color: #b3261e !important; border-radius: 10px; padding: 8px 10px; font-weight: 700; line-height: 1.5; }
+  .state.warn i { background: #c0392b; box-shadow: none; }
   .row { display: flex; gap: 8px; }
   .row button { flex: 1; padding: 14px 0; font-size: 16px; font-weight: 600; border-radius: 12px; border: 0; }
   #clockBtn { flex: .7; background: #eef2f9; color: #18202e; }
@@ -829,7 +831,7 @@
     }
     return true;
   }
-  let watchId = null, watchHi = null, meDrawn = false, lastPeople = null, lastCoords = null;
+  let watchId = null, watchHi = null, meDrawn = false, lastPeople = null, lastCoords = null, posErr = 0; // posErr：位置が取れない理由（1＝許可がない、2・3＝取れない）
   function drawMe() {
     if (!pos) return;
     const first = !meDrawn; meDrawn = true;
@@ -841,18 +843,18 @@
     setFollow(follow);
   }
   function watch() {
-    if (!navigator.geolocation) { setState('このスマホでは位置情報が使えません'); return; }
+    if (!navigator.geolocation) { posErr = 2; setState(); return; }
     const hi = shown();
     if (watchId != null && hi === watchHi) return;
     if (watchId != null) navigator.geolocation.clearWatch(watchId);
     watchHi = hi;
     watchId = navigator.geolocation.watchPosition(p => {
-      pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy };
+      pos = { lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy }; posErr = 0;
       lastCoords = p.coords;
       if (shown()) drawMe();
       if (on && Date.now() - lastSent >= SEND_MS) tick();
       setState();
-    }, e => setState(e.code === 1 ? '位置情報が許可されていません（設定 → Safari（またはChrome）→ 位置情報 → 許可）' : '位置を取得できません'),
+    }, e => { posErr = e.code; if (e.code === 1) pos = null; setState(); }, // 許可がなくなったら、前の位置を送り続けない
     hi ? { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 } : { enableHighAccuracy: false, maximumAge: 60000, timeout: 60000 });
   }
   let wasShown = null;
@@ -987,11 +989,21 @@
     return v ? v.arg.status : p.status;
   }
 
+  // 位置が取れていないときの案内。取れていれば ''（2026-12-26。前は取れていなくても「位置を共有しています」と出た）
+  function posWarn() {
+    if (pos) return '';
+    return posErr === 1 ? '位置情報が許可されていません。iPhone は「設定 → プライバシーとセキュリティ → 位置情報サービス」、Android は「設定 → 位置情報」で許可して、この画面を開き直してください'
+      : posErr ? '位置を取得できません。スマホの位置情報がオンか確かめて、外や窓の近くで開き直してください' : '位置を探しています…';
+  }
   function setState(msg) {
-    $('state').classList.toggle('on', on);
+    const bad = me && !placing && !msg ? posWarn() : '', warn = !!bad && !!posErr;
+    if (warn) msg = on ? `出勤中ですが、位置を共有できていません。${bad}` : bad;
+    else if (bad && on) msg = '出勤中・' + bad;
+    $('state').classList.toggle('on', on && !warn);
+    $('state').classList.toggle('warn', warn);
     const wait = queue.length ? `　未送信 ${queue.length}件` : '';
     $('panel').classList.toggle('placing', placing);
-    $('stateText').textContent = msg || (!me ? '右上で名前を選んでください' : placing
+    $('stateText').textContent = msg ? msg + (bad ? wait : '') : (!me ? '右上で名前を選んでください' : placing
       ? `地図を押した場所に「${placeTag}」のピンを置きます${wait}`
       : on
       ? `出勤中・位置を共有しています（画面を開いたままにしてください）${wait}`
@@ -1002,6 +1014,7 @@
   $('clockBtn').onclick = () => {
     if (!me) return openWho();
     if (on && !confirm('退勤しますか？位置の共有が止まります')) return;
+    if (!on && !pos && !confirm('まだ位置が取れていません。このまま出勤しても、地図にあなたの位置は出ません。\n\n' + posWarn() + '\n\nこのまま出勤しますか？')) return;
     busy(true, on ? '退勤中…' : '出勤中…');
     run('mClock', me, !on, pos).then(d => { busy(false); show(d); lastSent = Date.now(); })
       .catch(e => { busy(false); alert(e.message); });
