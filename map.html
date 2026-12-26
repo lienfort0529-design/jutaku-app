@@ -858,7 +858,7 @@
     else if (bad && on) msg = '出勤中・' + bad;
     $('state').classList.toggle('on', on && !warn);
     $('state').classList.toggle('warn', warn);
-    const wait = queue.length ? `　未送信 ${queue.length}件` : '';
+    const ng = queue.find(q => q.why && !/電波/.test(q.why)), wait = queue.length ? `　未送信 ${queue.length}件${ng ? '（' + ng.why + '）' : ''}` : '';
     $('panel').classList.toggle('placing', placing);
     $('stateText').textContent = msg ? msg + (bad ? wait : '') : (!me ? '右上で名前を選んでください' : placing
       ? `地図を押した場所に「${placeTag}」のピンを置きます${wait}`
@@ -955,7 +955,7 @@
     if (!confirm('このピンを消しますか？')) return;
     $('view').classList.remove('open');
     const i = queue.findIndex(q => q.fn === 'mAddPin' && q.arg.id === p.id);
-    if (i >= 0 && !(sending && i === 0)) { queue.splice(i, 1); saveQueue(); drawPins(); setState(); return; }
+    if (i >= 0 && queue[i] !== sendingQ) { queue.splice(i, 1); saveQueue(); drawPins(); setState(); return; }
     queue.push({ fn: 'mDeletePin', arg: { id: p.id, lat: p.lat, lng: p.lng } });
     saveQueue(); pins = pins.filter(x => x.id !== p.id); drawPins(); setState(); flush();
   };
@@ -999,7 +999,13 @@
     const ts = Date.now(), id = ts.toString(36) + Math.random().toString(36).slice(2, 6);
     const base = { name: me, status: form.status, memo: $('memo').value.trim(), photo: form.photo, ts,
       cust: $('cust').value.trim(), kana: $('kana').value.trim() };
-    if (form.photo) { base.photoKey = id; photoStore('put', id, form.photo); } // 写真は大きな保存場所にもためておく
+    if (form.mode === 'visit' && base.cust === (form.pin.cust || '') && base.kana === (form.pin.kana || '')) { // 触っていない名前は送らない（ほかの人が今入れた名前を消さないように。2026-12-26）
+      base.cust0 = base.cust; base.kana0 = base.kana; delete base.cust; delete base.kana;
+    }
+    if (form.photo) { // 写真は大きな保存場所にもためておく
+      base.photoKey = id;
+      photoStore('put', id, form.photo).catch(() => alert('写真をスマホに保存できませんでした。「未送信」が消えるまで、この画面を閉じないでください'));
+    }
     if (form.mode === 'pin') queue.push({ fn: 'mAddPin', arg: Object.assign({ id, lat: form.lat, lng: form.lng }, base) });
     else queue.push({ fn: 'mAddVisit', arg: Object.assign({ id, pinId: form.pin.id, lat: form.pin.lat, lng: form.pin.lng }, base) });
     saveQueue();
@@ -1009,29 +1015,51 @@
   };
 
   // 送れなかった記録はスマホに残して、電波が戻ったら送る（20秒ごとに確認）
-  let sending = false;
-  function flush() {
-    if (sending || !queue.length) return;
-    sending = true;
-    const q = queue[0];
-    // スマホを閉じたあとの送り直しでは、写真は大きな保存場所から出して送る
-    (q.arg.photoKey && !q.arg.photo ? photoStore('get', q.arg.photoKey).then(ph => Object.assign({}, q.arg, { photo: ph || '' })) : Promise.resolve(q.arg))
-      .then(a => run(q.fn, a, me, ver)).then(d => {
-      queue.shift(); saveQueue(); sending = false;
-      if (q.arg.photoKey) photoStore('delete', q.arg.photoKey);
-      show(d); // 送った記録の分を地図に出す
-      if (queue.length) flush(); else drawPins();
-    }).catch(e => {
-      sending = false; setState();
-      // 送っても入らない記録（ピンが消された等）だけ捨てる。混雑・電波・そのほかの失敗はスマホに残して送り直す
-      if (/見つかりません|消せません|本人だけ|名前を選んで/.test(e.message)) {
-        if (q.arg.photoKey) photoStore('delete', q.arg.photoKey);
-        queue.shift(); saveQueue(); drawPins(); alert('保存できませんでした：' + e.message);
+  // 1件うまく送れなくても、ほかのピンの記録は先に送る。同じピンの記録は順番を守る（2026-12-26）
+  let sending = false, sendingQ = null;
+  const pinOf = q => q.fn === 'mAddVisit' ? q.arg.pinId : q.arg.id;
+  function nextQ() {
+    const hold = new Set();
+    for (const q of queue) { if (!hold.has(pinOf(q)) && !(q.next > Date.now())) return q; hold.add(pinOf(q)); }
+  }
+  const drop = q => { queue = queue.filter(x => x !== q); if (q.arg.photoKey) photoStore('delete', q.arg.photoKey).catch(() => {}); };
+  async function flush() {
+    const q = !sending && nextQ();
+    if (!q) return;
+    sending = true; sendingQ = q;
+    const end = () => { sending = false; sendingQ = null; };
+    try {
+      let a = q.arg, lost = false;
+      if (a.photoKey && !a.photo) { // スマホを閉じたあとの送り直しでは、写真は大きな保存場所から出して送る。読めない時は残して、5回だめなら写真なしで送る
+        const ph = await photoStore('get', a.photoKey).catch(e => { if ((q.fails || 0) < 5) throw e; });
+        lost = !ph; a = Object.assign({}, a, { photo: ph || '' });
       }
-    });
+      const d = await run(q.fn, a, me, ver);
+      drop(q); saveQueue(); end();
+      show(d); // 送った記録の分を地図に出す
+      if (lost) alert('写真がスマホから読めなかったので、写真なしで保存しました。\n' + (a.cust || a.cust0 || a.memo || a.status));
+      if (queue.length) flush(); else drawPins();
+    } catch (e) {
+      end();
+      if (q.fn === 'mAddVisit' && /ピンが見つかりません/.test(e.message) && q.arg.lat != null) { // 電波のない間にピンが消されていた。同じ場所に立て直して、行った記録を残す
+        const a = q.arg, old = a.pinId;
+        q.fn = 'mAddPin'; q.arg = Object.assign({}, a, { cust: a.cust ?? a.cust0 ?? '', kana: a.kana ?? a.kana0 ?? '' }); delete q.arg.pinId;
+        queue.forEach(x => { if (x.fn === 'mAddVisit' && x.arg.pinId === old) x.arg.pinId = a.id; });
+        saveQueue(); drawPins(); flush();
+        return alert('ピンが消されていたので、同じ場所に立て直して訪問を保存します');
+      }
+      // 送っても入らない記録（消せないピンを消す等）だけ捨てる。混雑・電波・そのほかの失敗はスマホに残して送り直す
+      if (/見つかりません|消せません|本人だけ|名前を選んで/.test(e.message)) {
+        drop(q); saveQueue(); drawPins(); setState(); return alert('保存できませんでした：' + e.message);
+      }
+      q.fails = (q.fails || 0) + 1; q.why = e.message;
+      if (/合言葉/.test(e.message) || (/電波/.test(e.message) && !q.arg.photoKey)) { saveQueue(); return setState(); } // ほかも送れない。20秒後にもう一度
+      q.next = Date.now() + Math.min(q.fails, 15) * 20000; saveQueue(); setState();
+      flush();
+    }
   }
   setInterval(flush, 20000);
-  window.addEventListener('online', flush);
+  window.addEventListener('online', () => { queue.forEach(q => delete q.next); flush(); });
   // 未送信の記録はスマホの小さな保存場所（localStorage）に、写真は大きな保存場所（IndexedDB）にためる
   function saveQueue() {
     const noPhoto = q => Object.assign({}, q, { arg: Object.assign({}, q.arg, { photo: '' }) });
@@ -1050,7 +1078,7 @@
       const r = op === 'put' ? st.put(val, key) : op === 'get' ? st.get(key) : st.delete(key);
       r.onsuccess = () => ok(r.result);
       r.onerror = () => ng(r.error);
-    })).catch(() => null);
+    })).catch(() => { photoDb = null; throw new Error('写真を読めません'); });
   }
 
   // ===== ピンの訪問履歴 =====
