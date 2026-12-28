@@ -352,7 +352,7 @@
   }
   function dueTag(x) {
     if (x.date) return '<span class="tag l' + x.lv + '">' + x.k + ' ' + (x.lv === 2 ? '期限切れ ' + day(x.date) : x.lv ? (x.days ? 'あと' + x.days + '日' : '今日まで') : x.date.replace(/-/g, '/')) + '</span>';
-    return '<span class="tag l' + x.lv + '">' + x.k + ' ' + (x.lv === 2 ? N(-x.left) + 'km超え' : x.lv ? 'あと' + N(x.left) + 'km' : N(x.at) + 'kmで') + '</span>';
+    return '<span class="tag l' + x.lv + '">' + x.k + (x.lv === 2 ? ' ' + N(-x.left) + 'km超え' : 'まで あと' + N(x.left) + 'km') + '</span>'; // いつも残りのkmで出す（2026-12-28 本人の指示）
   }
   function render() {
     names();
@@ -530,16 +530,28 @@
     const f = (id, label, type, val) => '<div><label for="' + id + '">' + label + '</label><input id="' + id + '" ' + (type === 'num' ? 'inputmode="numeric"' : 'type="' + type + '"') + ' autocomplete="off" value="' + esc(val) + '"></div>';
     pane(c ? c.name + ' を直す' : '車を登録', f('vName', '車名', 'text', v.name) + f('vPlate', 'ナンバー', 'text', v.plate) +
       '<label for="vBase">拠点</label><select id="vBase">' + BASES.map(x => '<option>' + x + '</option>').join('') + '</select>' + f('vKm', '今の走行距離（km）', 'num', v.km) +
-      '<div class="two2">' + f('vShaken', '車検の期限', 'date', v.shaken) + f('vHoken', '保険の期限', 'date', v.hoken) + f('vOil', '次のオイル交換日', 'date', v.oil) + f('vOilKm', 'または 次は何kmで', 'num', v.oilKm) + '</div>' +
+      '<div class="two2">' + f('vShaken', '車検の期限', 'date', v.shaken) + f('vHoken', '保険の期限', 'date', v.hoken) + f('vOil', '次のオイル交換日', 'date', v.oil) + f('vOilKm', 'または あと何kmで交換', 'num', '') + '</div><div id="vOilAt" style="font-size:13px;color:var(--sub);margin-top:6px"></div>' +
       '<label for="vMemo">メモ（全員に見えます）</label><textarea id="vMemo" maxlength="500">' + esc(v.memo) + '</textarea>' +
       (c ? '<label class="chk"><input type="checkbox" id="vOff"' + (c.off ? ' checked' : '') + '>使用終了にする（一覧から外す。戻せるのは管理者だけ）</label>' : '') +
       '<div class="err" id="vErr" role="alert"></div><button class="b p full" id="vGo">保存</button>');
     q('#vBase').value = v.base;
+    // オイル交換は「あと何km」で入れて、シートには交換する走行距離で残す（今の走行距離＋あと）。さわっていなければ、走行距離を直しても交換する距離は変えない
+    const kmOf = id => { const t = q(id).value.normalize('NFKC').replace(/[,、\s]|km/gi, ''); return t === '' ? '' : /^-?\d+$/.test(t) ? Number(t) : NaN; };
+    let oilTouched = false;
+    const oilAt = () => { const n = kmOf('#vOilKm'), k = kmOf('#vKm'); return !oilTouched ? (typeof v.oilKm === 'number' ? v.oilKm : '') : n === '' ? '' : k === '' ? NaN : k + n; };
+    const oilShow = () => {
+      const k = kmOf('#vKm');
+      if (!oilTouched) q('#vOilKm').value = typeof v.oilKm === 'number' && k !== '' && !isNaN(k) ? v.oilKm - k : '';
+      const a = oilAt(); q('#vOilAt').textContent = a === '' || isNaN(a) ? '' : 'オイル交換は ' + N(a) + 'km になったとき';
+    };
+    q('#vKm').oninput = oilShow; q('#vOilKm').oninput = () => { oilTouched = true; oilShow(); }; oilShow();
     q('#vGo').onclick = () => {
       if (c && !c.off && q('#vOff').checked && !confirm(c.name + ' を使用終了にして、一覧から外しますか？')) return;
       act(q('#vGo'), q('#vErr'), '保存中…', async () => {
       const g = id => q('#' + id).value;
-      take(await run('carSave', { id: c ? c.id : '', name: g('vName'), plate: g('vPlate'), base: g('vBase'), km: g('vKm'), km0: c ? c.km : undefined, shaken: g('vShaken'), hoken: g('vHoken'), oil: g('vOil'), oilKm: g('vOilKm'), memo: g('vMemo'), off: !!(q('#vOff') && q('#vOff').checked) }, admin()));
+      if (oilTouched && (isNaN(kmOf('#vOilKm')) || kmOf('#vOilKm') < 0)) throw new Error('「あと何kmで交換」は0以上の数字で入れてください');
+      if (isNaN(oilAt())) throw new Error('今の走行距離を数字で入れてください');
+      take(await run('carSave', { id: c ? c.id : '', name: g('vName'), plate: g('vPlate'), base: g('vBase'), km: g('vKm'), km0: c ? c.km : undefined, shaken: g('vShaken'), hoken: g('vHoken'), oil: g('vOil'), oilKm: oilAt(), memo: g('vMemo'), off: !!(q('#vOff') && q('#vOff').checked) }, admin()));
       close(); setMsg('保存しました'); scrollTo(0, 0);
       });
     };
