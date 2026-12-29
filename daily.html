@@ -425,8 +425,17 @@
     if (D && D.name) store('dDraft:' + D.name + ':verdict', v);
   }
 
+  // 2026-12-29 今日開いた内容をスマホに覚えて、次に開いたらすぐ出す。新しい内容が届いたとき、そのあいだに書いた欄（hold）は触らない
+  let seq = 0, hold = {}, note = '';
+  const EDIT = FIELDS.concat(['nextA', 'nextWon', 'nextSA', 'nextDay', 'gm', 'gw']);
+  const now = () => EDIT.reduce((o, id) => { o[id] = $(id).value; return o; }, { verdict: verdict });
+  const put = (id, v) => { if (!hold[id] && $(id).value !== String(v)) $(id).value = v; };
+  const cKey = n => 'dailyCache' + BR + ':' + n;
+  const cSave = (n, r) => store(cKey(n), JSON.stringify({ at: new Date().toTimeString().slice(0, 5), r: r }));
+  const cLoad = n => { try { const c = JSON.parse(store(cKey(n)) || 'null'); return c && c.r && c.r.day === new Date().toLocaleDateString('sv-SE') ? c : null; } catch (e) { return null; } };
+
   function render() {
-    $('day').textContent = D.label + '　締切 22時';
+    $('day').textContent = D.label + '　締切 22時' + note;
     if (!D.name) { $('body').classList.add('hide'); return; }
     $('body').classList.remove('hide');
     const pr = D.prevRates;
@@ -438,7 +447,7 @@
     p += '<div class="row"><span>今日試すこと</span><b style="font-weight:400;font-size:14px;max-width:70%">' + (D.prevAct ? esc(D.prevAct) : '<span class="mute">前の日のActなし</span>') + '</b></div>';
     $('plan').innerHTML = p;
     $('cGoalCard').classList.toggle('hide', !D.role.c);
-    $('gm').value = D.gc ? D.gc.m : ''; $('gw').value = D.gc ? D.gc.won : '';
+    put('gm', D.gc ? D.gc.m : ''); put('gw', D.gc ? D.gc.won : '');
     // Do
     let h = '';
     if (D.role.t) {
@@ -468,45 +477,62 @@
     const r = D.report;
     $('sentBox').classList.toggle('hide', !r);
     if (r) $('sentBox').textContent = '✅ 今日の日報は送信済み（' + r.at + '）。直して送ると「修正」で流れます';
-    FIELDS.forEach(id => { $(id).value = r ? r[id] || '' : (store('dDraft:' + D.name + ':' + id) || ''); });
-    setVerdict(r ? (VL[(r.verdict || '').charAt(0)] || '') : (store('dDraft:' + D.name + ':verdict') || ''));
+    FIELDS.forEach(id => put(id, r ? r[id] || '' : (store('dDraft:' + D.name + ':' + id) || '')));
+    if (!hold.verdict) setVerdict(r ? (VL[(r.verdict || '').charAt(0)] || '') : (store('dDraft:' + D.name + ':verdict') || ''));
     // 明日の目標
     fillNextDay();
     $('nextT').classList.toggle('hide', !D.role.t);
     $('nextC').classList.toggle('hide', !D.role.c);
     $('nextS').classList.toggle('hide', !D.role.s);
     const nd = curNext();
-    $('nextA').value = nd && nd.t ? nd.t.a : (store('dDraft:' + D.name + ':nextA') || (D.gt ? D.gt.a : ''));
-    $('nextWon').value = nd && nd.c ? nd.c.won : (store('dDraft:' + D.name + ':nextWon') || (D.gc ? D.gc.won : ''));
-    $('nextSA').value = nd && nd.s ? nd.s.a : (store('dDraft:' + D.name + ':nextSA') || (D.gs ? D.gs.a : ''));
+    put('nextA', nd && nd.t ? nd.t.a : (store('dDraft:' + D.name + ':nextA') || (D.gt ? D.gt.a : '')));
+    put('nextWon', nd && nd.c ? nd.c.won : (store('dDraft:' + D.name + ':nextWon') || (D.gc ? D.gc.won : '')));
+    put('nextSA', nd && nd.s ? nd.s.a : (store('dDraft:' + D.name + ':nextSA') || (D.gs ? D.gs.a : '')));
     renderNeed();
     $('send').textContent = r ? '直して送る（「修正」で流れます）' : '日報を送る（LINE WORKSに流れます）';
   }
   // 次の稼働日：送り直しは前に選んだ日、書きかけは覚えた日、なければ明日
   function fillNextDay() {
-    const sel = $('nextDay'), r = D.report, saved = store('dDraft:' + D.name + ':nextDay');
+    const sel = $('nextDay'), cur = sel.value, r = D.report, saved = store('dDraft:' + D.name + ':nextDay');
     sel.innerHTML = '';
     D.nextDays.forEach((x, i) => sel.add(new Option((i === 0 ? '明日 ' : '') + x.label, x.key)));
     const fromReport = r && r.next ? (D.nextDays.find(x => r.next.indexOf(x.label) === 0) || {}).key : '';
-    sel.value = fromReport || (D.nextDays.some(x => x.key === saved) ? saved : D.nextDays[0].key);
+    sel.value = hold.nextDay && D.nextDays.some(x => x.key === cur) ? cur : fromReport || (D.nextDays.some(x => x.key === saved) ? saved : D.nextDays[0].key);
   }
   const curNext = () => D && D.nextDays ? D.nextDays.find(x => x.key === $('nextDay').value) : null;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-  function load(name) {
-    $('msg').textContent = '';
-    google.script.run.withSuccessHandler(r => {
+  // sent：日報を送ったあとの読み直し（送った結果の文を消さない・前の内容は出さない）
+  function load(name, sent) {
+    const no = ++seq, n = name || '', c = sent ? null : cLoad(n);
+    if (!sent) $('msg').textContent = '';
+    hold = {};
+    let base = null;
+    const show = r => {
       D = r;
-      const sel = $('name'), cur = sel.value;
-      if (sel.dataset.filled !== '1') {
+      const sel = $('name'), cur = sel.value, list = JSON.stringify(r.names);
+      if (sel.dataset.filled !== list) {
         sel.innerHTML = '';
         sel.add(new Option('名前を選ぶ', ''));
         r.names.forEach(n => sel.add(new Option(n, n)));
-        sel.dataset.filled = '1';
+        sel.dataset.filled = list;
       }
       sel.value = r.name || cur || '';
       render();
-    }).withFailureHandler(e => { $('msg').textContent = 'エラー：' + e.message; }).dailyData(name || '', '', BR);
+    };
+    if (c) { note = '　' + c.at + 'の内容（更新中…）'; show(c.r); base = now(); }
+    google.script.run.withSuccessHandler(r => {
+      if (no !== seq) return; // 名前を変えたあとに届いた、前の人の返事
+      cSave(n, r);
+      if (base) { const v = now(); Object.keys(v).forEach(k => { if (v[k] !== base[k]) hold[k] = true; }); }
+      note = '';
+      show(r);
+      hold = {};
+    }).withFailureHandler(e => {
+      if (no !== seq) return;
+      if (c) { note = '　' + c.at + 'の内容（新しくできませんでした）'; $('day').textContent = D.label + '　締切 22時' + note; }
+      if (sent) $('msg').textContent += '\n（画面の読み直しができませんでした：' + e.message + '）'; else $('msg').textContent = 'エラー：' + e.message;
+    }).dailyData(n, '', BR);
   }
 
   $('name').onchange = () => { store('dName' + BR, $('name').value); load($('name').value); };
@@ -526,10 +552,11 @@
 
   $('gSave').onclick = () => {
     if (!D || !D.name) return;
+    const who = D.name;
     $('gSave').disabled = true;
-    google.script.run.withSuccessHandler(g => { $('gSave').disabled = false; D.gc = g; render(); $('msg').textContent = '今日の目標を保存しました'; $('msg').style.color = '#27ae60'; })
+    google.script.run.withSuccessHandler(g => { $('gSave').disabled = false; if (D.name !== who) return; D.gc = g; cSave(who, D); render(); $('msg').textContent = '今日の目標を保存しました'; $('msg').style.color = '#27ae60'; })
       .withFailureHandler(e => { $('gSave').disabled = false; alert(e.message); })
-      .setCloserGoal(D.name, { m: $('gm').value, won: $('gw').value }, BR);
+      .setCloserGoal(who, { m: $('gm').value, won: $('gw').value }, BR);
   };
 
   $('send').onclick = () => {
@@ -544,17 +571,19 @@
     if (D.role.c && f.nextWon === '') { alert('次の稼働日の成約の目標を入れてください'); return; }
     if (D.role.s && f.nextS === '') { alert('次の稼働日の催事のアポの目標を入れてください'); return; }
     if (!confirm((D.report ? '直した日報' : '日報') + 'を LINE WORKS のグループに送ります。よろしいですか？')) return;
+    const who = D.name; // 送っているあいだに名前を変えても、送った人の分だけ片付ける
     busy = true; $('send').disabled = true; $('msg').style.color = '#555'; $('msg').textContent = '送信中…';
     google.script.run.withSuccessHandler(r => {
       busy = false; $('send').disabled = false;
-      FIELDS.concat(['verdict', 'nextA', 'nextWon', 'nextSA', 'nextDay']).forEach(id => { try { localStorage.removeItem('dDraft:' + D.name + ':' + id); } catch (e) {} });
+      FIELDS.concat(['verdict', 'nextA', 'nextWon', 'nextSA', 'nextDay']).forEach(id => { try { localStorage.removeItem('dDraft:' + who + ':' + id); } catch (e) {} });
       $('msg').style.color = r.warn ? '#d35400' : '#27ae60';
       $('msg').textContent = r.warn || ('送りました（' + r.at + '）' + (r.edited ? '。修正としてグループに流れました' : '。おつかれさまでした！'));
-      load(D.name);
+      try { localStorage.removeItem(cKey(who)); } catch (e) {}
+      if (D.name === who && $('name').value === who) load(who, true);
     }).withFailureHandler(e => {
       busy = false; $('send').disabled = false;
       $('msg').style.color = '#d35400'; $('msg').textContent = 'エラー：' + e.message + '\n（書いた内容はこの画面に残っています。もう一度押してください）';
-    }).submitDaily(D.name, f, BR);
+    }).submitDaily(who, f, BR);
   };
 
   // ===== 催事の締め（2026-12-16。「催事」の画面の「今日の締め」と同じ。九州支社では出さない） =====

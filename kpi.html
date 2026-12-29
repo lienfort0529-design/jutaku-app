@@ -357,20 +357,30 @@
   let D = null, view = 'rank', prev = 0, role = 'ct', I = null, iSheet = 'クローザー', MB = null, mTable = '叩き';
 
   // 前に読んだ数字をすぐ出して、裏で最新を読む（読み込みに10秒ほどかかるため）
+  // 2026-12-29 サーバーも前の数字（old）をすぐ返すので、続けて新しい数字をもらう。seq：今月・先月を切り替えたあとに、前の返事で上書きしない
+  let seq = 0;
+  const atOf = r => r && r.at ? (r.today && r.today !== new Date().toLocaleDateString('sv-SE') ? Number(r.today.slice(5, 7)) + '/' + Number(r.today.slice(8)) + ' ' : '') + r.at + 'の数字' : '';
   function load() {
+    const no = ++seq, old = !!prev, WAIT = '最新の数字を読み込み中…';
+    const wait = r => atOf(r) ? atOf(r) + '（' + WAIT + '）' : WAIT;
     const key = 'kpiCache' + prev + (store('jAdmin') ? 'a' : '');
     let cached = null;
     try { cached = JSON.parse(store(key) || 'null'); } catch (e) {}
-    if (cached) { D = cached; render(); $('msg').textContent = '最新の数字を読み込み中…'; } else document.body.classList.add('busy');
-    google.script.run.withSuccessHandler(r => {
-      document.body.classList.remove('busy');
-      D = r; $('msg').textContent = '';
+    if (cached) { D = cached; render(); $('msg').textContent = wait(cached); } else document.body.classList.add('busy');
+    const ask = fast => google.script.run.withSuccessHandler(r => {
       store(key, JSON.stringify(r));
+      if (no !== seq) return;
+      document.body.classList.remove('busy');
+      if (r.old) ask();
+      $('msg').textContent = r.old ? wait(r) : atOf(r);
+      if (r.old && cached && cached.at === r.at && cached.today === r.today) return; // 今出ているのと同じ数字
+      D = r;
       if (store('jAdmin') && !D.admin) { store('jAdmin', null); $('msg').textContent = '管理者の合言葉が違います'; }
       if (!D.admin && (view === 'list' || view === 'one' || view === 'input' || view === 'member')) view = 'rank';
       render();
-    }).withFailureHandler(e => { document.body.classList.remove('busy'); $('msg').textContent = 'エラー: ' + e.message; })
-      .kpiData(store('jAdmin') || '', !!prev);
+    }).withFailureHandler(e => { if (no !== seq) return; document.body.classList.remove('busy'); $('msg').textContent = 'エラー: ' + e.message; })
+      .kpiData(store('jAdmin') || '', old, fast);
+    ask('fast');
   }
 
   function render() {
